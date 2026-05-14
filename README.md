@@ -2,7 +2,6 @@
 
 A federated implementation of the **limma-voom** workflow for differential expression analysis of bulk RNA-seq data, built on the [Flower](https://flower.ai/) framework.
 
-> **Status:** Master's thesis software, validated on Bottomly (mouse) and TCGA-BRCA (human) two-group datasets. Manuscript in preparation.
 
 ---
 
