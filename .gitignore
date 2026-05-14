@@ -31,3 +31,6 @@ ray_results/
 .Rhistory
 .RData
 .Rproj.user/
+
+# Large datasets — see data/README.md for download instructions
+data/brca_counts_filtered.txt
