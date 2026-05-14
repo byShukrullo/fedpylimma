@@ -26,3 +26,8 @@ __pycache__/
 ray_results/
 .ray/
 /tmp/
+
+# R
+.Rhistory
+.RData
+.Rproj.user/
