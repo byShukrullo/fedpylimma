@@ -1,32 +1,60 @@
-# Data
+# Datasets
 
-## Included in repository
+No data files are committed to this repository. This file says where each
+dataset comes from. Put the prepared files in this directory; `.gitignore`
+keeps them out of version control.
 
-| File | Size | Description |
-|------|------|-------------|
-| `bottomly_counts_filtered.txt` | 4.3 MB | Mouse striatum RNA-seq counts, B6 vs D2 strains (Bottomly et al., 2011) |
-| `bottomly_metadata.txt` | 502 B | Sample annotations for Bottomly dataset |
-| `brca_metadata.txt` | 70 KB | Sample annotations for TCGA-BRCA dataset |
+## TCGA-BRCA
 
-The Bottomly dataset is sufficient for **end-to-end validation** of the federated pipeline. All examples in the main README use Bottomly by default.
+Human breast cancer, two groups, n = 1,241 (114 Solid Tissue Normal, 1,127
+Primary Tumor), 22,321 genes after filtering.
 
-## Excluded due to GitHub file size limits (>100 MB)
+Gene expression quantification in TCGA is open-access data and can be
+downloaded from the NCI Genomic Data Commons at https://portal.gdc.cancer.gov
+without an access request. The controlled-access tier covers raw sequencing
+files (BAM, FASTQ), which are not needed here.
 
-| File | Expected size | How to obtain |
-|------|---------------|---------------|
-| `brca_counts_filtered.txt` | ~283 MB | See instructions below |
+Expected files:
 
-### Obtaining the BRCA count matrix
+- `brca_counts_cpmfilt.txt` — genes by samples, tab separated, gene identifiers
+  in the first column, sample barcodes in the header
+- `brca_metadata.txt` — tab separated, sample barcodes in the first column, a
+  `condition` column holding `Normal` or `Tumor`
 
-The TCGA-BRCA bulk RNA-seq count matrix is publicly available from:
+## Bottomly
 
-- [GDC Data Portal](https://portal.gdc.cancer.gov/)
-- [recount3](https://rna.recount.bio/)
-- The `TCGAbiolinks` R package
+Mouse, two strains (B6 and D2), n = 21.
 
-After downloading the raw count matrix, apply the filtering documented in the thesis (genes with ≥N counts in ≥M samples), and save the result at `data/brca_counts_filtered.txt`. The file should be tab-separated with genes as rows and samples as columns, matching the sample IDs in `brca_metadata.txt`.
+Published in Bottomly et al., and available from the ReCount project and from
+GEO under accession GSE26024.
 
-## File formats
+Expected files:
 
-All count files: **rows = genes, columns = samples**, tab-separated, gene IDs in the first column.
-All metadata files: tab-separated, with at minimum a sample-ID column and a group/condition column.
+- `bottomly_counts_filtered.txt`
+- `bottomly_metadata.txt` with a `strain` column holding `B6` or `D2`
+
+## Sheridan et al.
+
+Mouse mammary gland, three cell populations (Basal, LP, ML), n = 9.
+
+Available from GEO under accession GSE63310. This is the dataset used in the
+Bioconductor RNA-seq workflow of Law et al.
+
+## Fu et al.
+
+Mouse mammary gland, six groups (BV, BP, BL, LV, LP, LL), n = 12.
+
+Available from GEO under accession GSE128462.
+
+## File format
+
+Every script in this repository expects the same two inputs:
+
+- a counts file: tab separated, genes in rows, samples in columns, gene
+  identifiers in the first column
+- a metadata file: tab separated, sample identifiers in the first column, one
+  column naming the group of each sample
+
+The group column, the reference level and the treatment level are passed on the
+command line with `--group-col`, `--reference` and `--treatment`, so the column
+can be called anything.

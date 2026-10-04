@@ -1,0 +1,33 @@
+cff-version: 1.2.0
+title: >-
+  fedpylimma: federated differential expression analysis of bulk
+  RNA-seq with limma-voom
+message: >-
+  If you use this software, please cite it using the metadata
+  from this file.
+type: software
+authors:
+  - given-names: Shukrullo
+    family-names: Foziljonov
+    affiliation: University of Pisa
+repository-code: https://github.com/byShukrullo/fedpylimma
+abstract: >-
+  A Python reimplementation of the limma-voom workflow for bulk
+  RNA-seq differential expression analysis, together with a
+  six-round federated protocol that computes the same model from
+  data held at separate sites. Only sufficient statistics leave a
+  site; raw counts never do. The federated result is numerically
+  equal to the pooled computation, and the numerical core is
+  independent of the orchestration layer: the same code runs
+  standalone, on Flower and on fedlang-py and returns identical
+  results.
+keywords:
+  - federated learning
+  - differential expression analysis
+  - bulk RNA-seq
+  - limma-voom
+  - privacy-preserving analysis
+  - reproducibility
+license: MIT
+version: 1.0.0
+date-released: "2026-10-04"
