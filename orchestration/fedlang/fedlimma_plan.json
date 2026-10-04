@@ -1,0 +1,60 @@
+{
+  "name": "FedLimma 6-round (fedlang-py port)",
+  "server_class": "fedlimma_fedlang.FedLimmaFLServer",
+  "client_class": "fedlimma_fedlang.FedLimmaFLClient",
+  "stages": [
+    {
+      "name": "Round 1 - filterByExpr",
+      "type": "run_once",
+      "pipeline": [
+        { "entity": "#available_clients", "method": "local_filter_stats", "output": "filter_stats" },
+        { "entity": "#server", "method": "aggregate_filter", "input": "filter_stats", "output": "keep_genes" },
+        { "entity": "#available_clients", "method": "apply_gene_filter", "input": "keep_genes" }
+      ]
+    },
+    {
+      "name": "Round 2 - UQ normalization",
+      "type": "run_once",
+      "pipeline": [
+        { "entity": "#available_clients", "method": "local_uq_factor", "output": "uq_stats" },
+        { "entity": "#server", "method": "aggregate_uq", "input": "uq_stats", "output": "norm_factors" },
+        { "entity": "#available_clients", "method": "set_norm_factors", "input": "norm_factors" }
+      ]
+    },
+    {
+      "name": "Round 3 - unweighted fit",
+      "type": "run_once",
+      "pipeline": [
+        { "entity": "#available_clients", "method": "local_voom_stats", "output": "voom_stats" },
+        { "entity": "#server", "method": "aggregate_unweighted_fit", "input": "voom_stats", "output": "beta0" },
+        { "entity": "#available_clients", "method": "cache_beta0", "input": "beta0" }
+      ]
+    },
+    {
+      "name": "Round 4 - voom trend",
+      "type": "run_once",
+      "pipeline": [
+        { "entity": "#available_clients", "method": "local_residuals", "input": "beta0", "output": "residuals" },
+        { "entity": "#server", "method": "aggregate_voom_trend", "input": "residuals", "output": "vfunc" },
+        { "entity": "#available_clients", "method": "compute_weights", "input": "vfunc" }
+      ]
+    },
+    {
+      "name": "Round 5 - weighted fit",
+      "type": "run_once",
+      "pipeline": [
+        { "entity": "#available_clients", "method": "local_weighted_xtx_xty", "output": "wstats" },
+        { "entity": "#server", "method": "aggregate_weighted_fit", "input": "wstats", "output": "beta_w" },
+        { "entity": "#available_clients", "method": "cache_beta_w", "input": "beta_w" }
+      ]
+    },
+    {
+      "name": "Round 6 - weighted SS + eBayes",
+      "type": "run_once",
+      "pipeline": [
+        { "entity": "#available_clients", "method": "local_weighted_ss", "input": "beta_w", "output": "wss" },
+        { "entity": "#server", "method": "aggregate_final", "input": "wss" }
+      ]
+    }
+  ]
+}
