@@ -22,5 +22,5 @@ reproduces the centralized estimate exactly.
 
 ## Author
 
-Shukrullo Foziljonov, MSc Biotechnology and Applied AI for Health,
+ MSc Biotechnology and Applied AI for Health,
 University of Pisa.
