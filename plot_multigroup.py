@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Multi-group scatter panel: har contrast uchun fed vs R limma (logFC).
+Multi-group scatter panel: federated versus R limma logFC, one panel per contrast.
 GSE63310 (3 contrast) va GSE60450 (3 contrast) — bitta panelда.
 
-Ishlatish (fedlimma papkasida):
+Usage, from the fedlimma directory:
   python plot_multigroup.py --out figures_thesis/fig_multigroup.png \
     --pair "GSE63310: Basal vs LP|<R.csv>|<fed.csv>" \
     --pair "GSE63310: Basal vs ML|<R.csv>|<fed.csv>" ...
@@ -49,7 +49,7 @@ pairs = []
 for p in a.pair:
     parts = p.split('|')
     if len(parts) != 3:
-        raise SystemExit(f"--pair format xato: {p}")
+        raise SystemExit(f"bad --pair format: {p}")
     pairs.append((parts[0].strip(), os.path.expanduser(parts[1].strip()),
                   os.path.expanduser(parts[2].strip())))
 

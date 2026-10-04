@@ -10,13 +10,13 @@ meta = pd.read_csv(a.meta, sep='\t', index_col=0)
 common = [s for s in counts.columns if s in meta.index]
 counts = counts[common]; group = meta.loc[common, a.group_col].astype(str).values
 labels, cnts = np.unique(group, return_counts=True)
-print("guruhlar:", dict(zip(labels, cnts.tolist())))
+print("groups:", dict(zip(labels, cnts.tolist())))
 lib = counts.sum(axis=0).values.astype(float)
 cpm = counts.values / lib * 1e6
 min_grp = int(cnts.min())
 keep = (cpm >= a.cpm_threshold).sum(axis=1) >= min_grp
-print(f"CPM>={a.cpm_threshold} kamida {min_grp} sample -> kept {int(keep.sum())} / {len(keep)} genes")
+print(f"CPM>={a.cpm_threshold} in at least {min_grp} samples -> kept {int(keep.sum())} / {len(keep)} genes")
 cf = counts.loc[keep]
 cf.to_csv(a.out_counts, sep='\t')
 pd.Series(cf.index).to_csv(a.out_genes, index=False, header=False)
-print("saqlandi:", a.out_counts, cf.shape)
+print("saved:", a.out_counts, cf.shape)

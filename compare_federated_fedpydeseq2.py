@@ -1,21 +1,22 @@
 """
 compare_federated_fedpydeseq2.py
 =================================
-TAQQOSLASH 2: fedpylimma (federated) vs FedPyDESeq2 (federated)
+COMPARISON 2: fedpylimma (federated) vs FedPyDESeq2 (federated)
 
-Ikkalasi ham Python, ikkalasi ham FEDERATED.
-Farqi: fedpylimma   = limma-voom (linear model) + Flower (bu yerda standalone core)
-       FedPyDESeq2  = DESeq2 (NB-GLM)            + Substra
+Both are Python and both are FEDERATED.
+The difference: fedpylimma  = limma-voom (linear model) + Flower
+                              (the standalone core is used here)
+                FedPyDESeq2 = DESeq2 (NB-GLM) + Substra
 
-Bir xil 2-client split ishlatiladi (adolatli taqqoslash):
+The same two-client split is used for both, so the comparison is fair:
   client_0: 5 B6 + 6 D2
   client_1: 5 B6 + 5 D2
 
-O'lchaydi:
+Measures:
   - runtime (wall-clock, har tool)
   - DEG concordance (Jaccard, F1, Pearson r log2FC)
 
-Ishga tushirish (fedlimma/.venv ichida, fedlimma papkasida):
+Run from the fedlimma directory, inside fedlimma/.venv:
   python compare_federated_fedpydeseq2.py
 """
 
@@ -29,7 +30,7 @@ import pandas as pd
 from fedlimma_core import FedLimmaClient, run_fedlimma
 
 # ----------------------------------------------------------
-# YO'LLAR — kerak bo'lsa moslang
+# PATHS, adjust if needed
 # ----------------------------------------------------------
 COMP_DIR = Path.home() / "federated-dea-comparison"
 DATA_DIR = COMP_DIR / "data"
@@ -38,7 +39,7 @@ RESULTS_DIR = COMP_DIR / "results"
 
 
 # ----------------------------------------------------------
-# Data yuklash va split (FedPyDESeq2 scripti bilan AYNAN bir xil)
+# Data loading and split, EXACTLY as in the FedPyDESeq2 script
 # ----------------------------------------------------------
 def load_and_split():
     counts = pd.read_csv(DATA_DIR / "bottomly_counts_filtered.txt",
@@ -186,7 +187,7 @@ def concordance(a, b, cutoff=0.05):
 
 def main():
     print("=" * 60)
-    print(" TAQQOSLASH 2: fedpylimma vs FedPyDESeq2 (ikkalasi federated)")
+    print(" COMPARISON 2: fedpylimma vs FedPyDESeq2 (both federated)")
     print("=" * 60)
 
     counts, meta, clients = load_and_split()

@@ -1,24 +1,24 @@
 """
 compare_centralized_pydeseq2.py
 ================================
-TAQQOSLASH 1: fedpylimma (centralized / pooled) vs PyDESeq2
+COMPARISON 1: fedpylimma (centralized / pooled) vs PyDESeq2
 
-Ikkalasi ham Python, ikkalasi ham centralized.
-Farqi: fedpylimma = limma-voom (linear model)
-       PyDESeq2   = DESeq2 (negative binomial GLM)
+Both are Python and both are centralized.
+The difference: fedpylimma = limma-voom (linear model)
+                PyDESeq2   = DESeq2 (negative binomial GLM)
 
-O'lchaydi:
-  - runtime (wall-clock, har tool)
+Measures:
+  - runtime (wall clock, per tool)
   - DEG concordance (Jaccard, F1, Pearson r log2FC)
 
-Ishga tushirish (fedlimma/.venv ichida):
+Run inside fedlimma/.venv:
   python compare_centralized_pydeseq2.py \\
       --counts ../federated-dea-comparison/data/bottomly_counts_filtered.txt \\
       --meta   ../federated-dea-comparison/data/bottomly_metadata.txt \\
       --group-col strain --reference B6 --treatment D2 \\
       --dataset Bottomly --out bottomly_compare1.json
 
-Eslatma: fedlimma_core.py shu papkada (yoki PYTHONPATH da) bo'lishi kerak.
+Note: fedlimma_core.py must be in this directory, or on PYTHONPATH.
 """
 
 import argparse
@@ -33,7 +33,7 @@ from fedlimma_core import FedLimmaClient, run_fedlimma
 
 
 # ----------------------------------------------------------
-# Loaders (run_real_dataset.py bilan bir xil mantiq)
+# Loaders, same logic as in run_real_dataset.py
 # ----------------------------------------------------------
 def _sep(path):
     return "\t" if Path(path).suffix in (".tsv", ".txt") else ","
@@ -158,11 +158,11 @@ def main():
     ap.add_argument("--treatment", required=True)
     ap.add_argument("--dataset", required=True)
     ap.add_argument("--subset-n", type=int, default=None,
-                    help="balanced subset size (BRCA uchun 200)")
+                    help="balanced subset size (200 for BRCA)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
-    print(f"\n{'='*60}\n TAQQOSLASH 1: {args.dataset}\n"
+    print(f"\n{'='*60}\n COMPARISON 1: {args.dataset}\n"
           f" fedpylimma (centralized) vs PyDESeq2\n{'='*60}")
     counts = load_counts(args.counts)
     meta = load_meta(args.meta)

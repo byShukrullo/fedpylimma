@@ -3,7 +3,7 @@
 Benchmark: pylimma (centralized) vs PyDESeq2 vs R limma.
 Wall-clock, 5x takror, mean +/- SD. Protokolga mos, izchil ta'rif.
 
-Ishga tushirish (fedlimma papkasida, .venv ichida):
+Run from the fedlimma directory, inside .venv:
   python benchmark_timing.py \
     --counts ~/federated-dea-comparison/data/brca_counts_cpmfilt.txt \
     --meta   ~/federated-dea-comparison/data/brca_metadata.txt \
@@ -20,7 +20,7 @@ def load(counts_p, meta_p, group_col, ref, tx):
     common = [s for s in counts.columns if s in meta.index]
     counts = counts[common]
     g = meta.loc[common, group_col].astype(str)
-    # faqat ref/tx guruhlar
+    # reference and treatment groups only
     keep = g.isin([ref, tx])
     counts = counts.loc[:, keep.values]; g = g[keep]
     gi = (g == tx).astype(int).values

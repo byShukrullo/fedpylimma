@@ -1,10 +1,10 @@
 """
 node_scaling_flower.py
 =======================
-BRCA n=200 da Flower node-scaling: 2,3,5,10 node bo'yicha runtime.
-Mavjud flower_client / flower_strategy ni ishlatadi.
+Flower node scaling on BRCA n=200: runtime for 2, 3, 5 and 10 nodes.
+Uses the existing flower_client and flower_strategy.
 
-Ishga tushirish (flower_env ichida, fedlimma papkasida):
+Run from the fedlimma directory, inside flower_env:
   python node_scaling_flower.py
 """
 

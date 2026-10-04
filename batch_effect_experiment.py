@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """
-Batch-effect tajribasi: sayt indikator kovariatalari batch effektini yo'qotadimi?
+Batch-effect experiment: do site indicator covariates remove the batch effect?
 
-Uchta holatni solishtiradi:
-  CLEAN   : batch effektisiz ma'lumot           -> haqiqiy javob (ground truth)
-  NAIVE   : batch effektli, dizayn ~ group      -> tuzatilmagan
-  ADJUSTED: batch effektli, dizayn ~ group+site -> tuzatilgan
+Three cases are compared:
+  CLEAN   : data without a batch effect           -> the ground truth
+  NAIVE   : data with a batch effect, ~ group     -> uncorrected
+  ADJUSTED: data with a batch effect, ~ group+site -> corrected
 
-Har birini federated (saytlar bo'yicha) va pooled (bitta klient) qilib yurgizadi,
-shunda p>2 bo'lganda ham exactness saqlanishini ko'rsatadi.
+Each case is run both federated (across sites) and pooled (one client), which
+also shows that exactness holds when p > 2.
 
-Ishlatish:
-  python batch_effect_experiment.py --counts <counts.txt> --meta <meta.txt> \
-      --group-col strain --reference B6 --treatment D2 --outdir <papka>
+Usage:
+  python batch_effect_experiment.py --counts counts.txt --meta meta.txt \
+      --group-col strain --reference B6 --treatment D2 --outdir OUTDIR
 """
 import argparse, os, sys
 import numpy as np
@@ -21,7 +21,8 @@ import pandas as pd
 try:
     from fedlimma_core import FedLimmaClient, run_fedlimma
 except ImportError as e:
-    sys.exit(f"fedlimma_core import qilinmadi: {e}\n~/fedlimma ichida turib yurgizing.")
+    sys.exit(f"could not import fedlimma_core: {e}\n"
+             f"run this from the repository root with PYTHONPATH=.")
 
 ALIASES = {
     "padj":  ["padj","adj.P.Val","adj_P_Val","adj_pval","adj_p","FDR","qvalue","adjP"],
@@ -30,7 +31,7 @@ ALIASES = {
 }
 
 def norm_table(df):
-    """run_fedlimma natijasini bir xil ustun nomlariga keltiradi."""
+    """Bring the run_fedlimma output to a common set of column names."""
     df = df.reset_index()
     cols = {}
     for kind, names in ALIASES.items():
@@ -38,7 +39,7 @@ def norm_table(df):
             if a in df.columns:
                 cols[kind] = a; break
     if "logfc" not in cols or "padj" not in cols:
-        sys.exit(f"top_table ustunlari tanilmadi: {list(df.columns)}")
+        sys.exit(f"unrecognised top_table columns: {list(df.columns)}")
     g = cols.get("gene", df.columns[0])
     out = df[[g, cols["logfc"], cols["padj"]]].copy()
     out.columns = ["gene","logfc","padj"]
@@ -47,9 +48,10 @@ def norm_table(df):
 # ---------------------------------------------------------------- split
 def assign_sites(groups, props, seed):
     """
-    Namunalarni saytlarga taqsimlaydi, har bir saytda guruh nisbati boshqacha
-    bo'ladi (guruh bo'yicha nomutanosiblik), shunda batch effekti guruh effekti
-    bilan qisman chalkashadi. Aynan shu holatda tuzatish kerak bo'ladi.
+    Distribute the samples across sites so that the group ratio differs from
+    site to site (group imbalance), which makes the batch effect partly
+    confounded with the group effect. That is exactly the case where the
+    correction is needed.
     """
     rng = np.random.default_rng(seed)
     levels = list(pd.unique(groups))
@@ -58,7 +60,7 @@ def assign_sites(groups, props, seed):
     for li, lev in enumerate(levels):
         idx = np.where(groups == lev)[0]
         rng.shuffle(idx)
-        # birinchi guruh uchun props, ikkinchisi uchun teskarisi -> nomutanosiblik
+        # props for the first group, reversed for the second -> imbalance
         w = props if li == 0 else props[::-1]
         w = w / w.sum()
         cuts = (np.cumsum(w) * len(idx)).astype(int)[:-1]
@@ -67,7 +69,7 @@ def assign_sites(groups, props, seed):
     return site_of
 
 def inject_batch(counts, site_of, frac_genes, sd, seed):
-    """Saytga xos, genga xos multiplikativ siljish (log fazoda additiv)."""
+    """Site-specific, gene-specific multiplicative shift (additive in log space)."""
     rng = np.random.default_rng(seed + 1000)
     G, n = counts.shape
     out = counts.values.astype(float).copy()
@@ -97,7 +99,7 @@ def run_case(counts, design, design_cols, site_of, federated, label):
     clients = make_clients(counts, design, site_of, federated)
     res = run_fedlimma(clients, design_cols, contrast_idx=1,
                        min_count=0, min_total_count=0)
-    # run_fedlimma (top_table, server) tuple qaytaradi; ikkala holatni ham qo'llaymiz
+    # run_fedlimma returns a (top_table, server) tuple; handle both shapes
     tab = res[0] if isinstance(res, tuple) else res
     return norm_table(tab)
 
@@ -138,15 +140,15 @@ def main():
     ap.add_argument("--treatment", required=True)
     ap.add_argument("--n-sites", type=int, default=3)
     ap.add_argument("--props", default="0.6,0.3,0.1",
-                    help="birinchi guruhning saytlar bo'yicha ulushi (nomutanosiblik)")
+                    help="share of the first group per site, which sets the imbalance")
     ap.add_argument("--batch-sd", type=float, default=0.8,
-                    help="batch siljishining log-shkaladagi standart og'ishi")
+                    help="standard deviation of the batch shift on the log scale")
     ap.add_argument("--batch-frac", type=float, default=0.4,
-                    help="har bir saytda ta'sirlanadigan genlar ulushi")
+                    help="fraction of genes affected at each site")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--outdir", default="batch_effect_out")
     ap.add_argument("--r-baseline", default=None,
-                    help="R limma natijasi (~group+site dizayn bilan); 2-bosqichda beriladi")
+                    help="R limma result with the ~group+site design, used in stage 3")
     args = ap.parse_args()
 
     os.makedirs(args.outdir, exist_ok=True)
@@ -162,7 +164,7 @@ def main():
           f"({args.reference}={np.sum(gi==0)}, {args.treatment}={np.sum(gi==1)})")
 
     props = [float(x) for x in args.props.split(",")]
-    assert len(props) == args.n_sites, "--props soni --n-sites ga teng bo'lsin"
+    assert len(props) == args.n_sites, "--props must have as many values as --n-sites"
     site_of = assign_sites(g, props, args.seed)
     print("[sites] " + " | ".join(
         f"site_{s+1}: n={np.sum(site_of==s)} "
@@ -178,7 +180,7 @@ def main():
                         index=counts.columns)
     cols_naive = ["intercept", "group"]
     des_adj = base.copy(); cols_adj = list(cols_naive)
-    for s in range(1, args.n_sites):                 # s=0 reference level
+    for s in range(1, args.n_sites):                 # s=0 is the reference level
         des_adj[f"site_{s+1}"] = (site_of == s).astype(int)
         cols_adj.append(f"site_{s+1}")
 
@@ -200,13 +202,13 @@ def main():
 
     show([compare(naive_pool, naive_fed, "pooled", "federated"),
           compare(adj_pool,   adj_fed,   "pooled", "federated")],
-         f"1. EXACTNESS: federated vs pooled  (p=2 va p={len(cols_adj)})")
-    print("   -> ikkalasi ham ~1e-13 bo'lsa, kovariatalar qo'shilganda ham exactness saqlanadi")
+         f"1. EXACTNESS: federated vs pooled  (p=2 and p={len(cols_adj)})")
+    print("   -> if both are around 1e-13, exactness survives the added covariates")
 
     show([compare(clean_pool, naive_fed, "clean truth", "NAIVE   "),
           compare(clean_pool, adj_fed,   "clean truth", "ADJUSTED")],
-         "2. BATCH TUZATISH: haqiqiy javobga qanchalik yaqin")
-    print("   -> ADJUSTED ning RMSE si past, r va Jaccard i yuqori bo'lsa, tuzatish ishlagan")
+         "2. BATCH CORRECTION: how close each one is to the true answer")
+    print("   -> a lower RMSE and a higher r and Jaccard for ADJUSTED means the correction worked")
     if args.r_baseline and os.path.exists(args.r_baseline):
         rb = pd.read_csv(args.r_baseline)
         cols = {}
@@ -220,12 +222,12 @@ def main():
         adj_fed.index = adj_fed.index.astype(str)
         show([compare(rb, adj_pool, "R limma", "this work, pooled   "),
               compare(rb, adj_fed,  "R limma", "this work, federated")],
-             f"3. SODIQLIK p={len(cols_adj)} da: R limma ~group+site bilan solishtirish")
-        print("   -> r ~0.9999 bo'lsa, kovariatali dizaynda ham R ga sodiq")
+             f"3. FAITHFULNESS at p={len(cols_adj)}: against R limma with ~group+site")
+        print("   -> an r around 0.9999 means the covariate design is still faithful to R")
     elif args.r_baseline:
-        print(f"\n[eslatma] R baseline topilmadi: {args.r_baseline}")
+        print(f"\n[note] R baseline not found: {args.r_baseline}")
 
-    print(f"\n[saqlandi] {args.outdir}/")
+    print(f"\n[saved] {args.outdir}/")
 
 if __name__ == "__main__":
     main()

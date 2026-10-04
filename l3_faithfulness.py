@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-L3 faithfulness: pylimma (fedlimma) vs R limma.
-Ikki CSV'ni solishtirib thesis jadvali uchun raqamlarni chiqaradi.
+L3 faithfulness: pylimma (fedlimma) against R limma.
+Compares two result CSVs and prints the numbers for the thesis table.
 
-Ishlatish:
+Usage:
   python l3_faithfulness.py R_baseline.csv pylimma_output.csv --name Bottomly --n 21
 
-Ustun nomlarini avtomatik topadi. Agar topolmasa, ustunlarni ekranga chiqaradi —
-o'shanda menga ayting, moslataman.
+Column names are detected automatically. If detection fails, the available
+columns are printed so the mapping can be adjusted.
 """
 import sys, argparse
 import numpy as np
@@ -22,7 +22,7 @@ def pick(cols, candidates):
     return None
 
 def load(path):
-    # birinchi ustun gene ID bo'lishi mumkin (index_col=0) yoki alohida ustun
+    # the first column may be the gene ID (index_col=0) or a separate column
     df = pd.read_csv(path)
     return df
 
@@ -30,7 +30,7 @@ def find_gene_col(df):
     for c in ['gene','Gene','gene_id','GeneID','genes','Geneid','ENSEMBL','symbol','Symbol']:
         if c in df.columns:
             return c
-    # aks holda birinchi ustun (ko'pincha nomsiz index)
+    # otherwise the first column, which is often an unnamed index
     return df.columns[0]
 
 def main():
@@ -64,17 +64,17 @@ def main():
         P[['gene',lfcP,apP] + ([pP] if pP else [])], on='gene', suffixes=('_R','_py'))
     print(f"[{a.name}] mos kelgan genlar: {len(m)}  (R={len(R)}, py={len(P)})")
     if len(m) < 10:
-        print("!! Juda kam gen mos keldi — gene ID formati farq qilishi mumkin.")
+        print("!! Very few genes matched; the gene ID formats may differ.")
         sys.exit(1)
 
-    # logFC ustun nomlari suffiks bilan
+    # logFC column names carry a suffix
     lfcR2 = lfcR+'_R' if lfcR==lfcP else lfcR
     lfcP2 = lfcP+'_py' if lfcR==lfcP else lfcP
     apR2  = apR+'_R' if apR==apP else apR
     apP2  = apP+'_py' if apR==apP else apP
 
     r_lfc,_  = pearsonr(m[lfcR2], m[lfcP2])
-    # Spearman: p-value rank (agar p bo'lsa), aks holda adj.P
+    # Spearman on the p-value rank when a p column exists, otherwise on adj.P
     if pR and pP:
         pR2 = pR+'_R' if pR==pP else pR; pP2 = pP+'_py' if pR==pP else pP
         rho,_ = spearmanr(m[pR2], m[pP2])
@@ -97,7 +97,7 @@ def main():
     print(f"  Jaccard    (DEG)     = {jacc:.4f}")
     print(f"  F1         (DEG)     = {f1:.4f}")
     print(f"  DEGs: R={len(degR)}  py={len(degP)}  shared={inter}")
-    print("\n  Thesis uchun (nusxa oling):")
+    print("\n  For the thesis (copy these):")
     print(f"  {a.name}  n={a.n}  r={r_lfc:.4f}  rho={rho:.4f}  Jaccard={jacc:.4f}  F1={f1:.4f}")
     print("="*54)
 

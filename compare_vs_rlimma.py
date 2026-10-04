@@ -1,15 +1,15 @@
 """
 compare_vs_rlimma.py
 =====================
-TAQQOSLASH 3: fedpylimma (centralized) vs R limma baseline.
+COMPARISON 3: fedpylimma (centralized) vs the R limma baseline.
 
-MUHIM: BRCA uchun n=200 balanced subset (seed=42) ishlatadi — R baseline
-bilan AYNAN bir xil samplelar. Bu run_real_dataset.py dagi muammoni
-(to'liq 1241 vs subset 200 nomuvofiqligi) tuzatadi.
+IMPORTANT: for BRCA this uses the n=200 balanced subset (seed=42), that is
+EXACTLY the same samples as the R baseline. That fixes the mismatch in
+run_real_dataset.py between the full 1,241 samples and the 200-sample subset.
 
-Ishga tushirish (fedlimma/.venv ichida, fedlimma papkasida):
+Run from the fedlimma directory, inside fedlimma/.venv:
 
-  # Bottomly (to'liq):
+  # Bottomly (full):
   python compare_vs_rlimma.py \\
       --counts ../federated-dea-comparison/data/bottomly_counts_filtered.txt \\
       --meta   ../federated-dea-comparison/data/bottomly_metadata.txt \\
@@ -81,7 +81,7 @@ def prep(counts, meta, group_col, reference, treatment,
     counts, meta, g = counts.loc[:, keep.values], meta.loc[keep.values], g[keep]
 
     if sample_list is not None:
-        # R tanlagan AYNAN sample'lardan o'qish — RNG farqi muammosi yo'q
+        # read exactly the samples R selected, so no RNG mismatch can occur
         wanted = [s.strip() for s in Path(sample_list).read_text().splitlines()
                   if s.strip()]
         present = [s for s in wanted if s in counts.columns]
@@ -156,13 +156,13 @@ def main():
     ap.add_argument("--dataset", required=True)
     ap.add_argument("--subset-n", type=int, default=None)
     ap.add_argument("--sample-list", default=None,
-                    help="R tanlagan sample IDlar fayli (r_selected_samples.txt)")
+                    help="file of sample IDs selected by R (r_selected_samples.txt)")
     ap.add_argument("--rlimma-time", type=float, default=None,
                     help="R limma runtime (results/limma_timing_*.txt dan)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
-    print(f"\n{'='*60}\n TAQQOSLASH 3: {args.dataset}\n"
+    print(f"\n{'='*60}\n COMPARISON 3: {args.dataset}\n"
           f" fedpylimma (centralized) vs R limma\n{'='*60}")
 
     counts = load_counts(args.counts)

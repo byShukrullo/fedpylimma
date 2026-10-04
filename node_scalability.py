@@ -1,21 +1,21 @@
 """
 node_scalability.py
 ====================
-Professor topshirig'i: federated versiyada NODE SONI ortishi vaqtga
-qanday ta'sir qiladi?
+How does the number of nodes affect runtime in the federated version?
 
-Ikki stsenariy:
-  A) PARTITIONING — bir xil data, ko'proq node'ga bo'linadi (jami o'zgarmas)
-                    -> sof federated overhead
-  B) SCALING      — har node'da sobit sample, node ko'paygani sayin jami o'sadi
-                    -> real-world scaling (ko'proq markaz qo'shiladi)
+Two scenarios:
+  A) PARTITIONING: the same data split across more nodes, total held fixed
+                   -> pure federated overhead
+  B) SCALING     : a fixed number of samples per node, so the total grows
+                   with the node count -> real-world scaling, as more
+                   centres join
 
-Har birida o'lchanadi:
+For each of them, the following is measured:
   - runtime (umumiy wall-clock)
   - communication (har round payload, baytlarda)
   - aggregation (server tomonda yig'ish vaqti, client compute'dan alohida)
 
-Ishga tushirish (fedlimma/.venv ichida, fedlimma papkasida):
+Run from the fedlimma directory, inside fedlimma/.venv:
   python node_scalability.py
 """
 
@@ -202,7 +202,7 @@ def main():
     print(f"  {'nodes':>6} {'total_samp':>11} {'total(s)':>10} {'agg(s)':>10} "
           f"{'comm(MB)':>10}")
     PER_NODE = 20  # 10 Normal + 10 Tumor har node
-    # BRCA'da Normal cheklovchi (~114), shuning uchun to'liq pool'dan olamiz
+    # Normal is the limiting group in BRCA (~114), so draw from the full pool
     # (subset emas). Maksimal node = 114 // 10 = 11 ta.
     counts_big = pd.read_csv(DATA_DIR / "brca_counts_filtered.txt",
                              sep="\t", index_col=0).round().astype(int)
@@ -221,9 +221,9 @@ def main():
     for n in node_counts:
         need = n * (PER_NODE // 2)
         if need > len(norm_idx) or need > len(tum_idx):
-            print(f"  {n:>6}  -- yetarli sample yo'q (kerak {need}/guruh), o'tkazildi")
+            print(f"  {n:>6}  -- not enough samples (need {need} per group), skipped")
             continue
-        # har node uchun alohida sample bloklari
+        # a separate block of samples for each node
         clients = []
         group_all = (g_big == "Tumor").astype(int).values
         clients = []

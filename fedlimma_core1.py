@@ -32,8 +32,8 @@ from scipy.optimize import minimize_scalar
 # ============================================================
 class FedLimmaClient:
     """
-    Lokal client. Holds a private count matrix + design.
-    Never shares raw counts — only summary statistics.
+    Local client. Holds a private count matrix and design.
+    Never shares raw counts, only summary statistics.
     """
 
     def __init__(self, counts: pd.DataFrame, design: pd.DataFrame, name: str = "client"):

@@ -6,7 +6,7 @@ as a function of the number of federated clients.
 Scenario A: fixed dataset, split across more nodes (isolates federation cost).
 Scenario B: fixed samples/node, more nodes = more data.
 
-Ishga tushirish (fedlimma papkasi, .venv):
+Run from the fedlimma directory, inside .venv:
   python scaling_benchmark.py --counts <cpmfilt.txt> --meta <meta> \
     --group-col condition --reference Normal --treatment Tumor \
     --scenario A --nodes 2 5 10 20 --reps 3

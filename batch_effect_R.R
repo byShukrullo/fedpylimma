@@ -1,5 +1,5 @@
-# R limma-voom, ~ group + site dizayn bilan.
-# batch_effect_experiment.py dan KEYIN yurgiziladi (u counts_batched.txt ni yozadi).
+# R limma-voom with the ~ group + site design.
+# Run this AFTER batch_effect_experiment.py, which writes counts_batched.txt.
 suppressPackageStartupMessages({library(limma); library(edgeR)})
 
 args   <- commandArgs(trailingOnly = TRUE)
@@ -31,4 +31,4 @@ names(res)[names(res) == "adj.P.Val"] <- "padj"
 out <- file.path(outdir, "adjusted_R_limma.csv")
 write.csv(res, out, row.names = FALSE)
 cat("genes:", nrow(res), "| DEGs(padj<0.05):", sum(res$padj < 0.05, na.rm = TRUE), "\n")
-cat("saqlandi:", out, "\n")
+cat("saved:", out, "\n")

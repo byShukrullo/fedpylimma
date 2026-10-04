@@ -1,12 +1,12 @@
 """
 compare_federated_fedpydeseq2_brca.py
 ======================================
-TAQQOSLASH 2 (BRCA n=200): fedpylimma federated vs FedPyDESeq2 federated
+COMPARISON 2 (BRCA n=200): fedpylimma federated vs FedPyDESeq2 federated
 
-Mavjud brca200_clients/ papkalaridagi AYNAN bir xil split ikkala tool uchun
-ishlatiladi (adolatli taqqoslash).
+Both tools use the EXACT same split, taken from the existing
+brca200_clients/ directories, so the comparison is fair.
 
-Ishga tushirish (fedlimma/.venv ichida, fedlimma papkasida):
+Run from the fedlimma directory, inside fedlimma/.venv:
   python compare_federated_fedpydeseq2_brca.py
 """
 
@@ -26,10 +26,10 @@ CENTERS = ["center_0", "center_1"]
 
 
 # ----------------------------------------------------------
-# Mavjud client fayllaridan o'qish (ikkala tool bir xil ishlatadi)
+# Read from the existing client files, which both tools use
 # ----------------------------------------------------------
 def load_client_data():
-    """Har client uchun counts (samples x genes) va metadata o'qiydi."""
+    """Read counts (samples x genes) and metadata for each client."""
     data = {}
     for c in CENTERS:
         d = FED_DIR / c
@@ -40,7 +40,7 @@ def load_client_data():
 
 
 # ----------------------------------------------------------
-# fedpylimma FEDERATED — mavjud client split bilan
+# fedpylimma FEDERATED, using the existing client split
 # ----------------------------------------------------------
 def run_fedpylimma_federated(data):
     fed_clients = []
@@ -122,7 +122,7 @@ def concordance(a, b, cutoff=0.05):
 
 def main():
     print("=" * 60)
-    print(" TAQQOSLASH 2 (BRCA n=200): fedpylimma vs FedPyDESeq2")
+    print(" COMPARISON 2 (BRCA n=200): fedpylimma vs FedPyDESeq2")
     print(" (ikkalasi federated, bir xil split)")
     print("=" * 60)
 

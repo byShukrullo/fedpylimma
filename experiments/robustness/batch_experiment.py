@@ -1,30 +1,32 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Batch effektga robustlik: bitta run, rasmlari bilan.
+Robustness to batch effects: one run, with its figures.
 
-Savol: har bir sayt ma'lumotga o'z texnik imzosini qoldirsa, natija buziladimi,
-va dizaynga sayt ustunlarini qo'shish uni qaytaradimi?
+Question: if every site leaves its own technical signature on the counts, does
+the answer break, and does adding site columns to the design bring it back?
 
-Mos yozuv (haqiqat): buzilmagan sanoqlar, hamma namuna bitta klientda, ~ group.
-Keyin namunalar uchta saytga bo'linadi va bo'linish QOTIRIB QO'YILADI. Faqat
-bitta narsa o'zgaradi: sayt imzosining kuchi. Har bir kuchda ikki tahlil:
+Reference (the truth): unperturbed counts, every sample in one client, ~ group.
+The samples are then split across three sites and that split is HELD FIXED. Only
+one thing changes: the strength of the site signature. At each strength, two
+analyses are run:
 
-    naive      ~ group                 saytni e'tiborsiz qoldiradi
-    adjusted   ~ group + site          sayt ko'rsatkich ustunlari bilan
+    naive      ~ group                ignores the site
+    adjusted   ~ group + site         with site indicator columns
 
-Ikkalasi ham federativ yurgiziladi va haqiqatga nisbatan baholanadi. Eng kuchli
-darajada p=4 da federativ va pooled tengligi ham tekshiriladi.
+Both are run federated and both are scored against the truth. At the strongest
+level the federated and pooled fits are also compared at p = 4.
 
-Kuch 0 bo'lgan daraja ikki ish qiladi: sanoqlar buzilmaganini tasdiqlaydi va
-batch yo'q paytda sayt ustunlari qancha quvvat olib ketishini ko'rsatadi.
+The zero-strength level does two jobs: it confirms the counts are untouched, and
+it shows how much power the site columns cost when there is no batch effect at
+all.
 
-Ishlatish:
+Usage:
   python batch_experiment.py --counts counts.txt --meta meta.txt \
       --group-col condition --reference Normal --treatment Tumor \
       --outdir batch_out
 
-Avval tez sinab ko'rish uchun genlarni qisqartiring:
+For a quick trial run, cut the gene count down first:
   ... --max-genes 2000 --outdir batch_try
 """
 import argparse, os, sys, gc
@@ -37,12 +39,13 @@ import matplotlib.pyplot as plt
 try:
     from fedlimma_core import FedLimmaClient, run_fedlimma
 except ImportError as e:
-    sys.exit("fedlimma_core import qilinmadi: %s\n~/fedlimma ichida turib yurgizing." % e)
+    sys.exit("could not import fedlimma_core: %s\n"
+             "run this from the repository root with PYTHONPATH=." % e)
 
 SURF, BLUE, RED = "#fcfcfb", "#1f77b4", "#d62728"
 INK, MUTED, GRID, LINE = "#1a1a1a", "#6b6b6b", "#ececea", "#d8d8d6"
 
-# sayt tarkibi, qotirilgan: birinchi guruhning ulushi, ikkinchisi teskari
+# site composition, held fixed: share of the first group, second group reversed
 SPLIT = [0.50, 0.30, 0.20]
 
 ALIASES = {
@@ -61,7 +64,7 @@ def norm_table(df):
                 cols[kind] = a
                 break
     if "logfc" not in cols or "padj" not in cols:
-        sys.exit("top_table ustunlari tanilmadi: %s" % list(df.columns))
+        sys.exit("unrecognised top_table columns: %s" % list(df.columns))
     g = cols.get("gene", df.columns[0])
     out = df[[g, cols["logfc"], cols["padj"]]].copy()
     out.columns = ["gene", "logfc", "padj"]
@@ -70,7 +73,7 @@ def norm_table(df):
 
 
 def assign_sites(gi, props, seed):
-    """imbalance_experiment.py dagi bilan bir xil mantiq."""
+    """Same assignment logic as in imbalance_experiment.py."""
     rng = np.random.default_rng(seed)
     site_of = np.empty(len(gi), dtype=int)
     props = np.asarray(props, float)
@@ -87,12 +90,13 @@ def assign_sites(gi, props, seed):
 
 def perturb(counts, site_of, frac, strength, seed):
     """
-    Har bir saytga o'z texnik imzosini qo'yadi: tasodifiy tanlangan frac ulush
-    genning sanoqlari o'sha saytda 2**delta ga ko'paytiriladi, delta ~ N(0, strength).
+    Give each site its own technical signature: a random fraction `frac` of the
+    genes has its counts at that site multiplied by 2**delta, with
+    delta ~ N(0, strength).
 
-    Imzo genga xos, namunaga xos emas. Shuning uchun uni namuna bo'yicha
-    normalizatsiya (UQ, TMM, CPM) olib tashlay olmaydi: ular har bir namunaga
-    bitta skalyar qo'llaydi, bu yerdagi buzilish esa genlar bo'ylab har xil.
+    The signature is gene-specific, not sample-specific. That is why per-sample
+    normalisation (UQ, TMM, CPM) cannot remove it: those apply one scalar per
+    sample, whereas this distortion varies across genes.
     """
     if strength <= 0:
         return counts.copy()
@@ -111,9 +115,9 @@ def perturb(counts, site_of, frac, strength, seed):
 
 
 def run(counts, design, cols, site_of, federated, label):
-    # klientga AYNAN shu ustunlar berilishi kerak. run_fedlimma dizayn
-    # kengligini cols dan emas, klientdagi DataFrame dan oladi, shuning uchun
-    # to'rt ustunli dizaynni ikki ustunli tahlilga yuborib bo'lmaydi.
+    # The client must be given EXACTLY these columns. run_fedlimma takes the
+    # design width from the client's DataFrame rather than from `cols`, so a
+    # four-column design cannot be passed to a two-column analysis.
     cols = list(cols)
     design = design[cols]
     if federated:
@@ -123,13 +127,13 @@ def run(counts, design, cols, site_of, federated, label):
                    for s in range(site_of.max() + 1)]
     else:
         clients = [FedLimmaClient(counts, design, name="pooled")]
-    print("   [%-26s] %d klient, p=%d" % (label, len(clients), len(cols)))
+    print("   [%-26s] %d clients, p=%d" % (label, len(clients), len(cols)))
     res = run_fedlimma(clients, cols, contrast_idx=1,
                        min_count=0, min_total_count=0)
     return norm_table(res[0] if isinstance(res, tuple) else res)
 
 
-LFC = 1.0   # main() da --lfc dan o'rnatiladi
+LFC = 1.0   # set from --lfc in main()
 
 
 def degset(t):
@@ -140,7 +144,7 @@ def degset(t):
 
 
 def score(truth, test):
-    """Haqiqatga nisbatan: chaqirilgan to'plam va fold-change aniqligi."""
+    """Against the truth: the called set and the fold-change accuracy."""
     g = truth.index.intersection(test.index)
     T, C = degset(truth.loc[g]), degset(test.loc[g])
     tp, fp, fn = len(T & C), len(C - T), len(T - C)
@@ -216,8 +220,8 @@ def fig_scatter(rows, outdir):
     fig, axes = plt.subplots(1, 2, figsize=(10.4, 4.9))
     fig.patch.set_facecolor(SURF)
 
-    # ikkala panel bir xil o'q chegarasida bo'lishi shart, aks holda
-    # taqqoslash ko'z bilan noto'g'ri chiqadi
+    # both panels must share the same axis limits, otherwise the comparison
+    # reads wrongly by eye
     lim = float(np.nanpercentile(np.abs(np.concatenate(
         [hard["naive"]["x"], hard["naive"]["y"],
          hard["adjusted"]["x"], hard["adjusted"]["y"]])), 99.5))
@@ -285,13 +289,13 @@ def main():
     ap.add_argument("--treatment", required=True)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--frac", type=float, default=0.4,
-                    help="imzo tegadigan genlar ulushi")
+                    help="fraction of genes the signature touches")
     ap.add_argument("--strengths", default="0,0.75,1.5",
-                    help="log2 siljish sd lari, vergul bilan")
+                    help="comma separated standard deviations of the log2 shift")
     ap.add_argument("--lfc", type=float, default=1.0,
-                    help="DEG ta'rifiga |log2FC| chegarasi, 0 = faqat padj")
+                    help="|log2FC| threshold in the DEG definition, 0 = padj only")
     ap.add_argument("--max-genes", type=int, default=0,
-                    help="tez sinash uchun genlarni qisqartirish, 0 = hammasi")
+                    help="cut the gene count for a quick trial, 0 = all genes")
     ap.add_argument("--outdir", default="batch_out")
     a = ap.parse_args()
 
@@ -310,12 +314,12 @@ def main():
     gi = (g == a.treatment).astype(int)
     if a.max_genes and a.max_genes < counts.shape[0]:
         counts = counts.iloc[:a.max_genes]
-        print("[eslatma] faqat dastlabki %d gen, bu sinov runi" % a.max_genes)
-    print("[data] %s gen x %d namuna  (%s=%d, %s=%d)"
+        print("[note] first %d genes only, this is a trial run" % a.max_genes)
+    print("[data] %s genes x %d samples  (%s=%d, %s=%d)"
           % (format(counts.shape[0], ","), counts.shape[1],
              a.reference, int((gi == 0).sum()), a.treatment, int((gi == 1).sum())))
 
-    # qotirilgan bo'linish
+    # the fixed split
     site_of = assign_sites(gi, SPLIT, a.seed)
     n_sites = site_of.max() + 1
     design = pd.DataFrame({"intercept": np.ones(len(gi), int), "group": gi},
@@ -326,23 +330,23 @@ def main():
     cols_adj = cols_naive + ["site%d" % (s + 1) for s in range(1, n_sites)]
 
     print("[split] " + " | ".join(
-        "sayt %d: n=%d (%d/%d)"
+        "site %d: n=%d (%d/%d)"
         % (s + 1, int((site_of == s).sum()),
            int(((site_of == s) & (gi == 0)).sum()),
            int(((site_of == s) & (gi == 1)).sum()))
         for s in range(n_sites))
-        + "   bu bo'linish hamma darajada bir xil")
+        + "   this split is the same at every strength")
 
-    print("\n[truth] buzilmagan sanoqlar, bitta klient, ~ group")
+    print("\n[truth] unperturbed counts, one client, ~ group")
     truth = run(counts, design, cols_naive, np.zeros(len(gi), int), False, "pooled truth")
     truth.to_csv(os.path.join(a.outdir, "truth.csv"))
-    print("   haqiqat: %s DEG  (padj < 0.05%s)"
+    print("   truth: %s DEGs  (padj < 0.05%s)"
           % (format(len(degset(truth)), ","),
              (", |log2FC| >= %g" % LFC) if LFC > 0 else ""))
 
     rows, ex = [], None
     for si, st in enumerate(strengths):
-        print("\n[strength %g] sayt imzosi, genlarning %.0f%% iga" % (st, a.frac * 100))
+        print("\n[strength %g] site signature, on %.0f%% of the genes" % (st, a.frac * 100))
         pc = perturb(counts, site_of, a.frac, st, a.seed + 1000 + si)
         nav = run(pc, design, cols_naive, site_of, True, "naive  ~ group")
         adj = run(pc, design, cols_adj, site_of, True, "adjusted  ~ group + site")
@@ -358,7 +362,7 @@ def main():
                  row["adjusted"]["rec"], format(row["adjusted"]["fp"], ",")))
 
         if si == len(strengths) - 1:
-            print("   [exactness] o'sha dizayn bilan pooled")
+            print("   [exactness] pooled fit with the same design")
             pool = run(pc, design, cols_adj, np.zeros(len(gi), int), False,
                        "pooled  ~ group + site")
             pool.to_csv(os.path.join(a.outdir, "pooled_adjusted_%g.csv" % st))
@@ -372,7 +376,7 @@ def main():
         gc.collect()
 
     print("\n" + "=" * 92)
-    print("BATCH EFFEKTGA ROBUSTLIK: hammasi buzilmagan haqiqatga nisbatan")
+    print("ROBUSTNESS TO BATCH EFFECTS: everything scored against the unperturbed truth")
     print("=" * 92)
     print("%-10s %-10s %8s %9s %8s %8s %8s %8s %7s" %
           ("strength", "design", "F1", "precision", "recall", "called",
@@ -386,9 +390,9 @@ def main():
                      format(s["called"], ","), format(s["fp"], ","),
                      format(s["fn"], ","), s["r"]))
     print("-" * 92)
-    print("haqiqat: %s DEG" % format(rows[0]["naive"]["truth"], ","))
+    print("truth: %s DEGs" % format(rows[0]["naive"]["truth"], ","))
     if ex:
-        print("p=%d da federativ va pooled: max |d| = %.2e"
+        print("federated versus pooled at p=%d: max |d| = %.2e"
               % (len(cols_adj), ex["maxd"]))
 
     pd.DataFrame([{"strength": r["strength"], "design": lab,
@@ -402,13 +406,13 @@ def main():
                                  ("adjusted", "~ group + site"))]).to_csv(
         os.path.join(a.outdir, "batch_summary.csv"), index=False)
 
-    print("\nrasmlar:")
+    print("\nfigures:")
     fig_dose(rows, a.outdir)
     fig_scatter(rows, a.outdir)
     if ex:
         fig_exact(ex, a.outdir)
     print("   batch_summary.csv")
-    print("\nhammasi %s/ ichida" % a.outdir)
+    print("\neverything written to %s/" % a.outdir)
 
 
 if __name__ == "__main__":

@@ -45,7 +45,7 @@ print("mos kelgan genlar:", len(m))
 
 if a.min_aveexpr is not None and aeR and aeR in m.columns:
     before = len(m); m = m[m[aeR] > a.min_aveexpr]
-    print(f"AveExpr>{a.min_aveexpr} dan keyin: {len(m)} (before {before})")
+    print(f"after AveExpr>{a.min_aveexpr}: {len(m)} (before {before})")
 
 r_lfc,_ = pearsonr(m['lfc_R'], m['lfc_py'])
 if pRc and pPc:

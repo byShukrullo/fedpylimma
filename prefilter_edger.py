@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-edgeR filterByExpr'ni to'g'ri (default) mantiq bilan hisoblaydi va
-filtrlangan count matritsasini + genes.txt ni yozadi.
-Ham R baseline, ham tool AYNAN shu filtrlangan matritsada ishlashi kerak.
+Apply edgeR filterByExpr with its correct default logic and write the
+filtered count matrix plus genes.txt.
+Both the R baseline and this tool must run on EXACTLY this filtered matrix.
 
-Ishlatish:
+Usage:
   python prefilter_edger.py --counts brca_counts.txt --meta brca_metadata.txt \
       --group-col condition --out-counts brca_counts_edgerfilt.txt \
       --out-genes genes_brca.txt
@@ -46,11 +46,11 @@ def main():
     meta = pd.read_csv(a.meta, sep='\t', index_col=0)
     print(f"[load] counts {counts.shape} (genes x samples), meta {meta.shape}")
     if a.group_col not in meta.columns:
-        raise SystemExit(f"group ustuni '{a.group_col}' meta'да yo'q: {list(meta.columns)}")
+        raise SystemExit(f"group column '{a.group_col}' not in metadata: {list(meta.columns)}")
     # samplelarni moslash
     common = [s for s in counts.columns if s in meta.index]
     counts = counts[common]; group = meta.loc[common, a.group_col].astype(str).values
-    print(f"[align] {len(common)} sample; guruhlar: {dict(zip(*np.unique(group, return_counts=True)))}")
+    print(f"[align] {len(common)} samples; groups: {dict(zip(*np.unique(group, return_counts=True)))}")
 
     keep, cutoff, mss = filter_by_expr(counts, group, a.min_count, a.min_total_count)
     print(f"[filter] CPM cutoff={cutoff:.4f}, min_sample_size={mss:.1f}")

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Yonma-yon volcano plotlar: bir xil o'qlar, bir xil chegaralar, ostida DEG statistikasi.
-Ishlatish:
+Usage:
   python plot_volcano_compare.py --out fig.png --title "Bottomly" \
       --panel "fedpylimma|fed.csv" --panel "R limma|R.csv" --panel "FedPyDESeq2|deseq.csv"
 """
@@ -25,7 +25,7 @@ def load(p):
     return d[['gene','lfc','adjp']].dropna()
 
 ap=argparse.ArgumentParser()
-ap.add_argument('--panel',action='append',required=True,help='"Nom|fayl.csv"')
+ap.add_argument('--panel',action='append',required=True,help='"Name|file.csv"')
 ap.add_argument('--out',default='volcano_compare.png'); ap.add_argument('--title',default='')
 ap.add_argument('--alpha',type=float,default=0.05); ap.add_argument('--lfc',type=float,default=1.0)
 a=ap.parse_args()
@@ -33,7 +33,7 @@ panels=[]
 for p in a.panel:
     n,f=p.split('|',1); panels.append((n.strip(),load(os.path.expanduser(f.strip()))))
 
-# umumiy genlar bilan cheklaymiz (adolatli taqqoslash)
+# restrict to the shared genes, so the comparison is fair
 common=set(panels[0][1]['gene'])
 for _,d in panels[1:]: common&=set(d['gene'])
 panels=[(n,d[d['gene'].isin(common)].set_index('gene').loc[sorted(common)].reset_index()) for n,d in panels]

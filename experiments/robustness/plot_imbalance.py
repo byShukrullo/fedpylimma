@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-imbalance_experiment.py saqlab qo'ygan CSV lardan rasmlarni qayta chizadi.
-Federativ runlar QAYTA yurgizilmaydi, shuning uchun bir necha sekund ishlaydi.
+Redraw the figures from the CSVs that imbalance_experiment.py saved.
+The federated runs are NOT repeated, so this takes a few seconds.
 
-Uchta rasm chiqaradi, taqdimotga yoqqanini tanlasa bo'ladi:
+It produces three figures, so the most suitable one can be picked:
 
-  fig_sites   dizayn: bir xil ma'lumot to'rt xil bo'linishda, sayt tarkibi
-              va har bir saytning lokal rangi bilan
-  fig_exact   natija: eng og'ir bo'linish uchun pooled va federativ
-              logFC ning bir biriga tushishi, yonida har bir bo'linishning
-              eng katta chetlanishi
-  fig_one     bitta panel, joy tig'iz slayd uchun: faqat chetlanish
+  fig_sites   the design: the same data under four splits, showing site
+              composition and each site's local rank
+  fig_exact   the result: for the hardest split, pooled against federated
+              log2FC, and beside it the largest deviation per split
+  fig_one     a single panel, for a slide with little room: deviation only
 
-Ishlatish, ~/fedlimma ichida turib:
+Usage, from the repository root:
 
-  python plot_imbalance.py \
-      --counts /Users/shukrullofoziljonov/federated-dea-comparison/data/brca_counts_cpmfilt.txt \
-      --meta   /Users/shukrullofoziljonov/federated-dea-comparison/data/brca_metadata.txt \
+  PYTHONPATH=. python experiments/robustness/plot_imbalance.py \
+      --counts data/brca_counts_cpmfilt.txt \
+      --meta   data/brca_metadata.txt \
       --group-col condition --reference Normal --treatment Tumor \
       --outdir imbalance_out
 
-counts fayli faqat ustun nomlari uchun o'qiladi, sanoqlar yuklanmaydi.
-Seed imbalance_experiment.py dagi bilan bir xil bo'lishi kerak, odatda 42.
+The counts file is read for its column names only; the counts themselves are
+never loaded. The seed must match the one used by imbalance_experiment.py,
+which is 42 by default.
 """
 import argparse, os, sys
 import numpy as np
@@ -45,7 +45,7 @@ ALIAS_FC   = ["logfc", "log2FoldChange", "logFC", "log2FC", "coef", "beta"]
 ALIAS_PADJ = ["padj", "adj.P.Val", "adj_P_Val", "adj_pval", "FDR", "qvalue"]
 
 
-# ------------------------------------------------------------------ o'qish
+# ------------------------------------------------------------------ loading
 def load(path):
     df = pd.read_csv(path)
     cols = {}
@@ -55,7 +55,7 @@ def load(path):
                 cols[key] = a
                 break
     if "logfc" not in cols or "padj" not in cols:
-        sys.exit("ustunlar tanilmadi: %s  ->  %s" % (path, list(df.columns)))
+        sys.exit("unrecognised columns: %s  ->  %s" % (path, list(df.columns)))
     out = df[[df.columns[0], cols["logfc"], cols["padj"]]].copy()
     out.columns = ["gene", "logfc", "padj"]
     out["gene"] = out["gene"].astype(str)
@@ -63,7 +63,7 @@ def load(path):
 
 
 def assign_sites(gi, props, seed, starve_site0=False):
-    """imbalance_experiment.py dagi bilan bir xil, aynan takrorlanadi."""
+    """Identical to the assignment in imbalance_experiment.py, so it reproduces exactly."""
     rng = np.random.default_rng(seed)
     site_of = np.empty(len(gi), dtype=int)
     props = np.asarray(props, float)
@@ -189,7 +189,7 @@ def fig_exact(rows, outdir):
                              gridspec_kw={"width_ratios": [1.0, 1.18]})
     fig.patch.set_facecolor(SURF)
 
-    # (a) eng og'ir bo'linish uchun bir biriga tushish
+    # (a) how closely the hardest split lands on the pooled result
     hard = rows[-1]
     ax = axes[0]
     ax.set_facecolor(SURF)
@@ -213,7 +213,7 @@ def fig_exact(rows, outdir):
             transform=ax.transAxes, va="top", fontsize=9.5, color=INK)
     tidy(ax, yonly=False)
 
-    # (b) har bir bo'linishning eng katta chetlanishi
+    # (b) the largest deviation per split
     ax = axes[1]
     ax.set_facecolor(SURF)
     x = np.arange(len(rows))
@@ -280,21 +280,21 @@ def fig_one(rows, outdir):
 # ------------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--counts", required=True, help="faqat ustun nomlari o'qiladi")
+    ap.add_argument("--counts", required=True, help="column names only are read")
     ap.add_argument("--meta", required=True)
     ap.add_argument("--group-col", required=True)
     ap.add_argument("--reference", required=True)
     ap.add_argument("--treatment", required=True)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--outdir", default="imbalance_out",
-                    help="CSV lar turgan papka, rasmlar ham shu yerga tushadi")
+                    help="directory holding the CSVs; the figures go there too")
     a = ap.parse_args()
 
     ref_path = os.path.join(a.outdir, "pooled_reference.csv")
     if not os.path.exists(ref_path):
-        sys.exit("topilmadi: %s\nAvval imbalance_experiment.py ni yurgizing." % ref_path)
+        sys.exit("not found: %s\nRun imbalance_experiment.py first." % ref_path)
 
-    # namunalar tartibini aynan tiklash, assign_sites shunga bog'liq
+    # recover the sample order exactly, since assign_sites depends on it
     header = pd.read_csv(a.counts, sep="\t", index_col=0, nrows=0)
     meta = pd.read_csv(a.meta, sep="\t", index_col=0)
     common = [c for c in header.columns if c in meta.index]
@@ -304,7 +304,7 @@ def main():
     g = g[keep]
     gi = (g == a.treatment).astype(int)
     n_total = len(gi)
-    print("[data] %d namuna  (%s=%d, %s=%d)"
+    print("[data] %d samples  (%s=%d, %s=%d)"
           % (n_total, a.reference, int((gi == 0).sum()),
              a.treatment, int((gi == 1).sum())))
 
@@ -317,7 +317,7 @@ def main():
         stem = name.replace("\n", "_").replace(" ", "_")
         path = os.path.join(a.outdir, "federated_%s.csv" % stem)
         if not os.path.exists(path):
-            print("   o'tkazib yuborildi, topilmadi: %s" % path)
+            print("   skipped, not found: %s" % path)
             continue
         site_of = assign_sites(gi, props, a.seed, starve_site0=starve)
         sites = [(int(((site_of == s) & (gi == 0)).sum()),
@@ -329,7 +329,7 @@ def main():
                          cmp=compare(ref, load(path))))
 
     if not rows:
-        sys.exit("hech qanday federated_*.csv topilmadi")
+        sys.exit("no federated_*.csv found")
 
     print("\n" + "=" * 96)
     print("%-20s %8s %12s %12s %10s %9s %8s" %
@@ -341,11 +341,11 @@ def main():
               % (r["name"].replace("\n", " "), r["ratio"], c["maxd"], c["r"],
                  c["jac"], format(c["degs"], ","), format(c["shared"], ",")))
     print("-" * 96)
-    print("pooled mos yozuv: %s DEG" % format(rows[0]["cmp"]["degs_ref"], ","))
+    print("pooled reference: %s DEGs" % format(rows[0]["cmp"]["degs_ref"], ","))
     for r in rows:
         if any(rk < r["p"] for rk in r["ranks"]):
-            print("   %-20s lokal ranklar %s, ya'ni kamida bitta sayt "
-                  "modelni yolg'iz sozlay olmaydi"
+            print("   %-20s local ranks %s, so at least one site cannot fit "
+                  "the model on its own"
                   % (r["name"].replace("\n", " "),
                      ", ".join("%d/%d" % (rk, r["p"]) for rk in r["ranks"])))
 
@@ -362,12 +362,12 @@ def main():
                    "degs_pooled": r["cmp"]["degs_ref"],
                    "shared": r["cmp"]["shared"]} for r in rows]).to_csv(
         os.path.join(a.outdir, "imbalance_summary.csv"), index=False)
-    print("\nrasmlar:")
+    print("\nfigures:")
     fig_sites(rows, a.outdir)
     fig_exact(rows, a.outdir)
     fig_one(rows, a.outdir)
     print("   imbalance_summary.csv")
-    print("\nhammasi %s/ ichida" % a.outdir)
+    print("\neverything written to %s/" % a.outdir)
 
 
 if __name__ == "__main__":

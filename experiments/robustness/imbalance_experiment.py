@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Nomutanosib taqsimotga robustlik: bitta run, rasmlari bilan.
+Robustness to unequal sites: one run, with its figures.
 
-Savol: bir xil ma'lumotni saytlarga TENG bo'lmagan qilib bo'lsak, natija
-o'zgaradimi? Batch effect yo'q, ma'lumot buzilmaydi, faqat bo'linish o'zgaradi.
+Question: if the same data is split across sites UNEQUALLY, does the answer
+change? There is no batch effect here and the counts are untouched. Only the
+split changes.
 
-Mos yozuv: hamma namuna bitta klientda (pooled). Keyin o'sha ma'lumot tobora
-nomutanosib bo'lib uchta saytga bo'linadi va har safar federativ yurgiziladi.
+Reference: every sample in one client (pooled). The same data is then split
+across three sites, progressively more unevenly, and each split is run
+federated.
 
-Oxirgi konfiguratsiya ataylab eng og'ir: bitta saytda faqat bitta guruh qoladi,
-ya'ni o'sha sayt modelni yolg'iz o'zi umuman sozlay olmaydi.
+The last configuration is deliberately the hardest: one site is left holding a
+single group, so that site cannot fit the model on its own at all.
 
-Ishlatish:
+Usage:
   python imbalance_experiment.py --counts counts.txt --meta meta.txt \
       --group-col strain --reference B6 --treatment D2 --outdir imbalance_out
 """
@@ -26,7 +28,8 @@ import matplotlib.pyplot as plt
 try:
     from fedlimma_core import FedLimmaClient, run_fedlimma
 except ImportError as e:
-    sys.exit("fedlimma_core import qilinmadi: %s\n~/fedlimma ichida turib yurgizing." % e)
+    sys.exit("could not import fedlimma_core: %s\n"
+             "run this from the repository root with PYTHONPATH=." % e)
 
 SURF, BLUE, RED, INK, MUTED, GRID = "#fcfcfb", "#1f77b4", "#d62728", "#1a1a1a", "#6b6b6b", "#ececea"
 
@@ -46,7 +49,7 @@ def norm_table(df):
                 cols[kind] = a
                 break
     if "logfc" not in cols or "padj" not in cols:
-        sys.exit("top_table ustunlari tanilmadi: %s" % list(df.columns))
+        sys.exit("unrecognised top_table columns: %s" % list(df.columns))
     g = cols.get("gene", df.columns[0])
     out = df[[g, cols["logfc"], cols["padj"]]].copy()
     out.columns = ["gene", "logfc", "padj"]
@@ -56,11 +59,11 @@ def norm_table(df):
 
 def assign_sites(gi, props, seed, starve_site0=False):
     """
-    Namunalarni uchta saytga bo'ladi. props birinchi guruhning ulushi,
-    ikkinchi guruh teskari nisbatda, shunda saytlar ham hajm, ham tarkib
-    bo'yicha farq qiladi.
+    Split the samples across three sites. `props` is the share of the first
+    group; the second group is split in the reverse proportions, so the sites
+    differ both in size and in composition.
 
-    starve_site0=True bo'lsa, 1-saytga nazorat guruhidan hech narsa bermaydi.
+    With starve_site0=True, site 1 receives none of the reference group.
     """
     rng = np.random.default_rng(seed)
     site_of = np.empty(len(gi), dtype=int)
@@ -79,7 +82,7 @@ def assign_sites(gi, props, seed, starve_site0=False):
 
 
 def local_ranks(design, site_of, cols):
-    """Har bir saytning o'z X'X matritsasi teskarilanadimi."""
+    """Whether each site's own X'X matrix is invertible."""
     X = design[cols].values.astype(float)
     out = []
     for s in range(site_of.max() + 1):
@@ -96,7 +99,7 @@ def run(counts, design, cols, site_of, federated, label):
                    for s in range(site_of.max() + 1)]
     else:
         clients = [FedLimmaClient(counts, design, name="pooled")]
-    print("   [%s] %d klient" % (label, len(clients)))
+    print("   [%s] %d clients" % (label, len(clients)))
     res = run_fedlimma(clients, cols, contrast_idx=1, min_count=0, min_total_count=0)
     tab = res[0] if isinstance(res, tuple) else res
     return norm_table(tab)
@@ -128,7 +131,7 @@ def make_figure(rows, outdir):
     names = [r["name"] for r in rows]
     x = np.arange(len(rows))
 
-    # (a) sayt tarkibi
+    # (a) site composition
     ax = axes[0]; ax.set_facecolor(SURF)
     w = 0.26
     for s in range(3):
@@ -158,7 +161,7 @@ def make_figure(rows, outdir):
     ax.tick_params(length=0, colors=MUTED, labelsize=9.5)
     ax.grid(axis="y", color=GRID, linewidth=0.8, zorder=0); ax.set_axisbelow(True)
 
-    # (b) mos yozuvdan chetlanish
+    # (b) deviation from the reference
     ax = axes[1]; ax.set_facecolor(SURF)
     eps = 2.22e-16
     maxd = np.array([max(r["cmp"]["maxd"], eps / 3) for r in rows])
@@ -222,7 +225,7 @@ def main():
                           index=counts.columns)
     cols = ["intercept", "group"]
 
-    print("\n[reference] hamma namuna bitta klientda")
+    print("\n[reference] every sample in one client")
     ref = run(counts, design, cols, np.zeros(len(gi), int), False, "pooled")
     ref.to_csv(os.path.join(a.outdir, "pooled_reference.csv"))
 
@@ -247,7 +250,7 @@ def main():
         try:
             fed = run(counts, design, cols, site_of, True, name.replace("\n", " "))
         except Exception as e:
-            print("   !! federativ run xato berdi: %s" % e)
+            print("   !! the federated run failed: %s" % e)
             continue
         fed.to_csv(os.path.join(a.outdir, "federated_%s.csv"
                                 % name.replace("\n", "_").replace(" ", "_")))
@@ -256,10 +259,10 @@ def main():
                          ranks=ranks, p=p, cmp=c))
 
     if not rows:
-        sys.exit("hech bir konfiguratsiya yurmadi")
+        sys.exit("no configuration completed")
 
     print("\n" + "=" * 94)
-    print("NOMUTANOSIBLIKKA ROBUSTLIK: har bir bo'linish pooled natijaga nisbatan")
+    print("ROBUSTNESS TO UNEQUAL SITES: every split against the pooled result")
     print("=" * 94)
     print("%-20s %9s %12s %10s %9s %9s %8s" %
           ("split", "ratio", "max |d|", "Pearson r", "Jaccard", "DEGs", "shared"))
@@ -270,18 +273,18 @@ def main():
               % (r["name"].replace("\n", " "), r["ratio"], c["maxd"], c["r"],
                  c["jac"], format(c["degs"], ","), format(c["shared"], ",")))
     print("-" * 94)
-    print("pooled mos yozuv: %s DEG" % format(rows[0]["cmp"]["degs_ref"], ","))
+    print("pooled reference: %s DEGs" % format(rows[0]["cmp"]["degs_ref"], ","))
     bad = [r for r in rows if any(rk < r["p"] for _, rk in r["ranks"])]
     if bad:
-        print("\nEslatma: bu bo'linishlarda kamida bitta sayt modelni yolg'iz")
-        print("sozlay olmaydi (lokal rank to'liq emas), federativ natija esa o'zgarmagan:")
+        print("\nNote: in these splits at least one site cannot fit the model on its")
+        print("own (its local rank is not full), yet the federated result is unchanged:")
         for r in bad:
-            print("   %-20s lokal ranklar: %s"
+            print("   %-20s local ranks: %s"
                   % (r["name"].replace("\n", " "),
                      ", ".join("%d/%d" % (rk, r["p"]) for _, rk in r["ranks"])))
 
     make_figure(rows, a.outdir)
-    print("\n[saqlandi] %s/fig_imbalance_robust.pdf va .png" % a.outdir)
+    print("\n[saved] %s/fig_imbalance_robust.pdf and .png" % a.outdir)
 
 
 if __name__ == "__main__":

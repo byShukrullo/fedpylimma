@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """
-Exactness histogram: federated (K clients) vs pooled (1 client) per-gene farqlar.
-Farqlar ~1e-14 atrofida bo'lishi kerak (floating-point aniqlik).
+Exactness histogram: per-gene differences between federated (K clients) and
+pooled (1 client). They should sit around 1e-14, that is at floating-point
+precision.
 
-Avval ikki run kerak (run_real_dataset.py bilan):
+Two runs are needed first, with run_real_dataset.py:
   --n-clients 1  -> pooled
   --n-clients 3  -> federated
 
-Keyin:
-  python plot_exactness.py --pooled pooled.csv --federated fed.csv \
-      --name Bottomly --out fig_exactness.png
-Bir necha dataset uchun --set "Nom|pooled.csv|fed.csv" ni takrorlang.
+Then:
+  python plot_exactness.py --set "Bottomly|pooled.csv|fed.csv" \
+      --out fig_exactness.png
+Repeat --set for several datasets.
 """
 import argparse, os
 import numpy as np, pandas as pd
@@ -47,14 +48,14 @@ def load(p1, p2):
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--set', action='append', required=True,
-                help='"Nom|pooled.csv|federated.csv"')
+                help='"Name|pooled.csv|federated.csv"')
 ap.add_argument('--out', default='fig_exactness.png')
 a = ap.parse_args()
 
 sets = []
 for s in a.set:
     parts = s.split('|')
-    if len(parts) != 3: raise SystemExit(f"--set format xato: {s}")
+    if len(parts) != 3: raise SystemExit(f"bad --set format: {s}")
     sets.append((parts[0].strip(), os.path.expanduser(parts[1].strip()),
                  os.path.expanduser(parts[2].strip())))
 
@@ -64,11 +65,11 @@ for k, (name, pp, fp) in enumerate(sets):
     ax = axes[0][k]
     m = load(pp, fp)
     d_lfc = np.abs(m['lfc_pool'] - m['lfc_fed'])
-    d_lfc = d_lfc[d_lfc > 0]                      # log10 uchun nol bo'lmagan
+    d_lfc = d_lfc[d_lfc > 0]                      # non-zero only, for log10
     if len(d_lfc) == 0:
         ax.text(0.5,0.5,"all differences\nexactly 0", ha='center', va='center',
                 transform=ax.transAxes); ax.set_title(name, fontweight='bold', loc='left')
-        print(f"  {name}: hamma farq aynan 0"); continue
+        print(f"  {name}: all differences are exactly 0"); continue
     logd = np.log10(d_lfc)
     ax.hist(logd, bins=40, color="#2c6fbb", alpha=0.85, edgecolor='white', linewidth=0.3)
     ax.axvline(np.log10(np.finfo(float).eps), color='red', ls='--', lw=1,

@@ -32,8 +32,8 @@ from scipy.optimize import minimize_scalar
 # ============================================================
 class FedLimmaClient:
     """
-    Lokal client. Holds a private count matrix + design.
-    Never shares raw counts — only summary statistics.
+    Local client. Holds a private count matrix and design.
+    Never shares raw counts, only summary statistics.
     """
 
     def __init__(self, counts: pd.DataFrame, design: pd.DataFrame, name: str = "client"):
@@ -211,10 +211,10 @@ class FedLimmaClient:
         Y = self.log_cpm                           # [G, n_i]
         W = self.weights                           # [G, n_i]
 
-        # Vektorlashtirilgan: gene-by-gene loop o'rniga einsum.
+        # Vectorised: einsum instead of a gene-by-gene loop.
         # XtWX[g] = X^T diag(W[g]) X  ->  sum_n X[n,p] W[g,n] X[n,q]
         # XtWY[g] = X^T diag(W[g]) Y[g] -> sum_n X[n,p] W[g,n] Y[g,n]
-        # Matematik jihatdan loop versiyasi bilan aynan bir xil.
+        # Mathematically identical to the loop version.
         XtWX = np.einsum("np,gn,nq->gpq", X, W, X, optimize=True)
         XtWY = np.einsum("np,gn,gn->gp", X, W, Y, optimize=True)
         return {"XtWX": XtWX, "XtWY": XtWY}
@@ -380,9 +380,10 @@ class FedLimmaServer:
         # voom fits sqrt(sigma) vs mean_logcount with LOWESS
         try:
             from statsmodels.nonparametric.smoothers_lowess import lowess
-            # delta parametri: R stats::lowess default kabi (0.01 * x range).
-            # Yaqin nuqtalar linear interpolatsiya bilan birlashtiriladi —
-            # bu katta G da O(n^2) ni keskin kamaytiradi, natija deyarli bir xil.
+            # delta parameter: same as the R stats::lowess default,
+            # 0.01 * x range. Nearby points are merged by linear
+            # interpolation, which cuts the O(n^2) cost sharply at large G
+            # while leaving the fitted curve essentially unchanged.
             x_range = float(np.ptp(mean_logcount))
             delta = 0.01 * x_range
             sm = lowess(np.sqrt(sigma), mean_logcount, frac=0.5,
@@ -409,8 +410,9 @@ class FedLimmaServer:
         XtWY = sum(c["XtWY"] for c in client_stats)    # [G, p]
         G = XtWX.shape[0]
 
-        # Batched inverse — np.linalg.inv [G,p,p] ni bir martada hisoblaydi.
-        # Singular matritsalarni xavfsiz hal qilish uchun finite mask.
+        # Batched inverse: np.linalg.inv handles the whole [G, p, p] stack
+        # in one call. The finite mask keeps singular matrices from
+        # propagating NaNs into the other genes.
         det = np.linalg.det(XtWX)
         ok = np.isfinite(det) & (np.abs(det) > 1e-300)
         beta = np.full((self.p, G), np.nan)

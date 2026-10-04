@@ -1,10 +1,10 @@
 """
 node_scaling_flower_avg.py
 ==========================
-Flower node-scaling, har node 3 marta o'rtacha + warm-up.
-Ray cold-start ta'sirini kamaytirish uchun avval 1 warm-up run.
+Flower node scaling: three runs per node count, averaged, plus a warm-up.
+One warm-up run first, to reduce the effect of Ray's cold start.
 
-Ishga tushirish (flower_env, fedlimma papkasida):
+Run from the fedlimma directory, inside flower_env:
   python node_scaling_flower_avg.py
 """
 import time, json
@@ -87,7 +87,7 @@ def main():
     print(f"BRCA n={counts.shape[1]}, genes={counts.shape[0]}")
 
     # WARM-UP: Ray cluster'ni isitish (o'lchamaymiz)
-    print("\n[warm-up] Ray ishga tushiryapti...")
+    print("\n[warm-up] starting Ray...")
     _ = run_flower(counts, meta, g, 2)
     print("[warm-up] tugadi\n")
 
@@ -102,11 +102,11 @@ def main():
 
     json.dump(results, open("node_scaling_flower_avg.json", "w"), indent=2)
     print("\n[saved] node_scaling_flower_avg.json")
-    print("\n--- XULOSA: mean monoton oshyaptimi? ---")
+    print("\n--- SUMMARY: does the mean increase monotonically? ---")
     means = [results[n]["mean"] for n in NODE_COUNTS]
     mono = all(means[i] <= means[i+1] for i in range(len(means)-1))
     print(f"  means: {[round(m,2) for m in means]}")
-    print(f"  monoton: {'HA' if mono else 'YOQ (Ray shovqini dominant)'}")
+    print(f"  monotonic: {'yes' if mono else 'no (Ray noise dominates)'}")
 
 
 if __name__ == "__main__":
