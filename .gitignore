@@ -1,0 +1,40 @@
+# Virtual environments
+.venv*/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# macOS and editors
+.DS_Store
+.idea/
+.vscode/
+
+# Datasets: downloaded, not committed
+data/*
+!data/README.md
+
+# Experiment output directories
+results/
+imbalance_out/
+batch_out/
+batch_try/
+batch_effect_bottomly/
+be_*/
+bb_*/
+out_*/
+figs/
+
+# Stray run outputs at the repository root
+*_timing.csv
+*_vs_rlimma.csv
+*_compare[0-9].json
+node_scal*.json
+
+# R
+.Rhistory
+.RData
+.Rproj.user/
