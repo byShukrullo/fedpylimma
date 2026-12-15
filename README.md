@@ -10,9 +10,6 @@ federated learning framework and exploits the additive separability of the
 weighted linear-model normal equations, so that server-side aggregation
 reproduces the centralized estimate exactly.
 
-> **Status: placeholder / name reservation.**
-> This release reserves the project name. The full implementation accompanies
-> the author's MSc thesis and will be published here on release.
 
 ## Planned features
 
