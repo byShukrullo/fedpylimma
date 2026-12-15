@@ -1,7 +1,6 @@
 # fedpylimma
 
-**Federated limma-voom for privacy-preserving differential expression analysis
-of bulk RNA-seq data.**
+**Federated limma-voom for bulk RNA-seq differential expression, on Flower and fedlang-py.**
 
 fedpylimma extends the limma-voom differential expression workflow to the
 federated setting, so that multiple institutions can jointly analyse RNA-seq
