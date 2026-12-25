@@ -16,6 +16,7 @@ __pycache__/
 # Datasets: downloaded, not committed
 data/*
 !data/README.md
+!data/prepare_recount3.R
 
 # Experiment output directories
 results/
