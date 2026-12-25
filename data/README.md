@@ -44,7 +44,7 @@ Bioconductor RNA-seq workflow of Law et al.
 
 Mouse mammary gland, six groups (BV, BP, BL, LV, LP, LL), n = 12.
 
-Available from GEO under accession GSE128462.
+Available from GEO under accession GSE60450.
 
 ## File format
 
