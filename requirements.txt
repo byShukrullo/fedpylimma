@@ -1,4 +1,20 @@
-gradio==4.10.0
-tensorflow==2.15.0
-numpy==1.24.3
-pillow==10.1.0
+# Core. Versions used for the reported results, with Python 3.10.17
+numpy==1.26.4
+scipy==1.15.3
+pandas==2.2.2
+statsmodels==0.14.6
+
+# orchestration/flower
+flwr[simulation]==1.29.0
+
+# Plots
+matplotlib
+matplotlib-venn
+
+# Comparison and timing scripts
+pydeseq2==0.4.9
+anndata
+
+# Not listed because they are installed separately:
+#   fedlangpy                     orchestration/fedlang
+#   fedpydeseq2, substratools     compare_federated_fedpydeseq2*.py
