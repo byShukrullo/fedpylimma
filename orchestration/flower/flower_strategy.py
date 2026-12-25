@@ -122,6 +122,7 @@ class FedLimmaStrategy(Strategy):
             )
             print(f"  [round 1] kept {len(keep_genes)} genes")
             self._cum_payload["keep_genes"] = keep_genes
+            self._cum_payload["n_allzero"] = self.server.n_allzero
 
         elif server_round == 2:
             nf_per_client = self.server.aggregate_uq(client_dicts)

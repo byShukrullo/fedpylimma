@@ -83,7 +83,7 @@ class FedLimmaClient:
     # ------------------------------------------------------------
     # STEP 2: Upper-quartile normalization
     # ------------------------------------------------------------
-    def local_uq_factor(self):
+    def local_uq_factor(self, n_allzero: int):
         """
         edgeR-compatible upper-quartile normalization (verified against
         edgeR source code at github.com/Bioconductor/edgeR).
@@ -98,20 +98,19 @@ class FedLimmaClient:
         but step 3 then takes the 75th percentile over the FULL column
         (zeros included). This is different from "Q3 of non-zero counts".
 
-        Each client sends:
-            - lib_sizes   (one number per sample)
-            - allzero indicator (one bit per gene, locally) → server ANDs
-            - then in a second round, after the global allzero is known,
-              client computes Q3_j over the surviving rows
+        n_allzero is the number of kept genes that are zero in every sample of
+        every client. The server knows it from the round-1 totals
+        (FedLimmaServer.n_allzero) and sends it along with the gene filter.
+
+        The client sends one number per sample, Q3_j. The counts stay local.
         """
         cnt = self.counts.values
         lib = cnt.sum(axis=0).astype(float)
-        # local "all-zero" indicator: True if this gene is zero in ALL local samples
-        local_allzero = (cnt == 0).all(axis=1)        # [G]
+        # A globally all-zero gene is a zero in every column, so removing those
+        # rows is the same as removing the n_allzero smallest values per sample.
+        y = np.sort(cnt / lib[None, :], axis=0)[n_allzero:]
         return {
-            "counts_for_uq": cnt,
-            "lib_sizes": lib,
-            "local_allzero": local_allzero,
+            "q3": np.percentile(y, 75, axis=0),       # [n_i]
             "n": self.n_samples,
         }
 
@@ -294,6 +293,8 @@ class FedLimmaServer:
         keep_mask = total_count >= min_total_count
         keep_genes = [g for g, k in zip(gene_names, keep_mask) if k]
         self.gene_names = keep_genes
+        # kept genes with no reads at any site; the clients need this in round 2
+        self.n_allzero = int(((total_count == 0) & keep_mask).sum())
         return keep_genes
 
     # ----- STEP 2: UQ normalization factors (edgeR-compatible) -----
@@ -303,36 +304,17 @@ class FedLimmaServer:
         emulating its source code:
 
             1. globally drop rows that are zero in ALL samples
-               (clients send a per-gene "all-zero locally" bit; server ANDs
-                them: a gene is globally all-zero only if it's all-zero in
-                EVERY client)
             2. for each sample j:
                   y_j = surviving_counts[:, j] / lib_size_j
                   Q3_j = numpy.percentile(y_j, 75)   ← zeros included!
             3. nf_j = Q3_j / exp(mean(log(Q3)))
+
+        Steps 1 and 2 run on the clients (local_uq_factor); the server only
+        receives the Q3 values and does step 3.
         """
-        # 1. global all-zero indicator: AND of local all-zero indicators
-        global_allzero = client_stats[0]["local_allzero"].copy()
-        for c in client_stats[1:]:
-            global_allzero &= c["local_allzero"]
-        keep = ~global_allzero
-
-        # 2. per-sample Q3 over surviving rows, after dividing by lib_size
-        #    (zeros included in the percentile, per edgeR)
-        all_q3 = []
-        all_lib = []
-        per_client_n = []
-        for c in client_stats:
-            cnt_kept = c["counts_for_uq"][keep]            # [G_keep, n_i]
-            lib = c["lib_sizes"]
-            y = cnt_kept / lib[None, :]                    # per-sample scaling
-            q3 = np.percentile(y, 75, axis=0)              # [n_i]
-            all_q3.append(q3)
-            all_lib.append(lib)
-            per_client_n.append(c["n"])
-
-        all_q3_v = np.concatenate(all_q3)
-        # 3. center on geometric mean
+        per_client_n = [c["n"] for c in client_stats]
+        all_q3_v = np.concatenate([c["q3"] for c in client_stats])
+        # center on geometric mean
         log_q3 = np.log(all_q3_v)
         nf_all = np.exp(log_q3 - log_q3.mean())
 
@@ -593,7 +575,7 @@ def run_fedlimma(clients: list, design_cols: list,
     print(f"  [round 1] kept {len(keep)} genes after filterByExpr")
 
     # ROUND 2: UQ normalization
-    stats_uq = [c.local_uq_factor() for c in clients]
+    stats_uq = [c.local_uq_factor(server.n_allzero) for c in clients]
     nf_per_client = server.aggregate_uq(stats_uq)
     for c, nf in zip(clients, nf_per_client):
         c.set_norm_factors(nf)
