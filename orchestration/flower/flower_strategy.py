@@ -53,16 +53,14 @@ class FedLimmaStrategy(Strategy):
         design_cols: List[str],
         contrast_idx: int = 1,
         group_col: str = "group",
-        min_count: float = 0.0,
-        min_total_count: float = 0.0,
+        min_cpm: float = 1.0,
         out_path: str = "fedlimma_results.csv",
         min_clients: int = 2,
     ):
         self.design_cols = design_cols
         self.contrast_idx = contrast_idx
         self.group_col = group_col
-        self.min_count = min_count
-        self.min_total_count = min_total_count
+        self.min_cpm = min_cpm
         self.out_path = out_path
         self.min_clients = min_clients
 
@@ -90,6 +88,7 @@ class FedLimmaStrategy(Strategy):
         config: Dict[str, Scalar] = {
             "round": server_round,
             "group_col": self.group_col,
+            "min_cpm": self.min_cpm,
         }
         # Build per-round payload: cumulative state + this-round-specific
         round_payload = dict(self._cum_payload)
@@ -115,11 +114,7 @@ class FedLimmaStrategy(Strategy):
         print(f"\n[server] Round {server_round} — {n_clients} clients responded")
 
         if server_round == 1:
-            keep_genes = self.server.aggregate_filter(
-                client_dicts,
-                min_count=self.min_count,
-                min_total_count=self.min_total_count,
-            )
+            keep_genes = self.server.aggregate_filter(client_dicts)
             print(f"  [round 1] kept {len(keep_genes)} genes")
             self._cum_payload["keep_genes"] = keep_genes
             self._cum_payload["n_allzero"] = self.server.n_allzero

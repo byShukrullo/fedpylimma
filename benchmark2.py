@@ -21,7 +21,7 @@ def time_pylimma(counts, gi, reps):
         t0 = time.perf_counter()
         client = FedLimmaClient(counts, design, name="c1")
         run_fedlimma([client], design_cols=["intercept", "group"],
-                     min_count=0, min_total_count=0)
+                     min_cpm=0)
         ts.append(time.perf_counter() - t0)
     return np.array(ts)
 

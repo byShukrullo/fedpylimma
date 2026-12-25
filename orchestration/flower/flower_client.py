@@ -113,7 +113,8 @@ class FedLimmaFlowerClient(fl.client.Client):
         self._restore_state(payload)
 
         if round_id == 1:
-            local = self.fed.local_filter_stats(group_col=config["group_col"])
+            local = self.fed.local_filter_stats(
+                group_col=config["group_col"], min_cpm=config["min_cpm"])
         elif round_id == 2:
             local = self.fed.local_uq_factor(payload["n_allzero"])
         elif round_id == 3:

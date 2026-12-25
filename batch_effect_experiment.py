@@ -98,7 +98,7 @@ def run_case(counts, design, design_cols, site_of, federated, label):
           f"design: {design_cols} -----")
     clients = make_clients(counts, design, site_of, federated)
     res = run_fedlimma(clients, design_cols, contrast_idx=1,
-                       min_count=0, min_total_count=0)
+                       min_cpm=0)
     # run_fedlimma returns a (top_table, server) tuple; handle both shapes
     tab = res[0] if isinstance(res, tuple) else res
     return norm_table(tab)

@@ -108,7 +108,7 @@ def run_instrumented(clients):
     sf = [c.local_filter_stats(group_col="group") for c in clients]
     comm_bytes += sum(_nbytes(s) for s in sf)
     ta = time.perf_counter()
-    keep = server.aggregate_filter(sf, 10, 15)
+    keep = server.aggregate_filter(sf)
     agg_time += time.perf_counter() - ta
     for c in clients:
         c.apply_gene_filter(keep)

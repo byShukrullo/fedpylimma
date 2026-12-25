@@ -67,7 +67,7 @@ def run_once(clients):
     from fedlimma_core import run_fedlimma
     t0 = time.perf_counter()
     run_fedlimma(clients, design_cols=["intercept", "group"],
-                 min_count=0, min_total_count=0)
+                 min_cpm=0)
     return time.perf_counter() - t0
 
 def agg_time(clients, p=2, reps=20):
