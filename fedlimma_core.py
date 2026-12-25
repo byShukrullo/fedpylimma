@@ -59,20 +59,14 @@ class FedLimmaClient:
     # ------------------------------------------------------------
     def local_filter_stats(self, group_col: str):
         """
-        Returns per-gene local stats needed for filterByExpr:
-            - sum of counts across samples
-            - per-group sample counts (for min.n.samples in groups)
-        Server combines these from all clients.
+        Returns the per-gene total count, the only statistic the server's
+        filter uses. Nothing per sample is sent: library sizes and group labels
+        stay local. group_col is accepted but not used.
         """
-        groups = self.design[group_col].astype(int).values
-        total_count_per_gene = self.counts.sum(axis=1).values
-        # CPM threshold needs library size — we'll just send raw counts summary
         return {
             "gene_names": self.gene_names,
-            "total_count": total_count_per_gene,
+            "total_count": self.counts.sum(axis=1).values,
             "n_samples": self.n_samples,
-            "lib_sizes": self.counts.sum(axis=0).values,
-            "group_labels": groups,
         }
 
     def apply_gene_filter(self, keep_genes: list):
@@ -259,10 +253,12 @@ class FedLimmaServer:
                          min_count: float = 10,
                          min_total_count: float = 15):
         """
-        Standard edgeR filterByExpr logic, but using GLOBAL stats.
-        Keep gene if:
-            (a) total counts across all samples >= min_total_count
-            (b) CPM > cpm.cutoff in at least the smallest group's size of samples
+        Keep a gene if its total count across all samples of all clients is at
+        least min_total_count.
+
+        This is only the total-count part of edgeR's filterByExpr. The CPM rule
+        is not applied here, so min_count is accepted but not used; the scripts
+        apply the CPM filter beforehand (prefilter2.py, prefilter_edger.py).
         """
         gene_names = client_stats[0]["gene_names"]
         # check all clients agree on gene order
@@ -272,25 +268,6 @@ class FedLimmaServer:
         # Combine total counts per gene
         total_count = sum(c["total_count"] for c in client_stats)
 
-        # Combine library sizes and group labels
-        all_lib = np.concatenate([c["lib_sizes"] for c in client_stats])
-        all_groups = np.concatenate([c["group_labels"] for c in client_stats])
-        median_lib = np.median(all_lib)
-        cpm_cutoff = min_count / median_lib * 1e6
-
-        # smallest group size globally
-        unique, counts_per = np.unique(all_groups, return_counts=True)
-        min_n = counts_per.min()
-
-        # CPM per sample, per gene — need this combined per-sample from clients?
-        # For simplicity in v1: use total_count threshold only (still standard).
-        # For full filterByExpr we'd need per-sample CPM > cutoff in min_n samples,
-        # which means each client computes how many of its samples pass for each gene
-        # and we sum.  We'll add that:
-        # (we already passed lib_sizes; counts are private — but each client can
-        # privately compute "n_samples_passing_cpm_cutoff" per gene using the global
-        # cutoff and report only that count.)
-        # For v1 we use the lighter total-count + a min_total_count rule.
         keep_mask = total_count >= min_total_count
         keep_genes = [g for g, k in zip(gene_names, keep_mask) if k]
         self.gene_names = keep_genes
