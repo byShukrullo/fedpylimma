@@ -222,10 +222,8 @@ def main():
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out", required=True)
     ap.add_argument("--metrics-out", default=None)
-    ap.add_argument("--min-count", type=float, default=10,
-                    help="filterByExpr min.count (default 10; set 0 to disable filter)")
-    ap.add_argument("--min-total-count", type=float, default=15,
-                    help="filterByExpr min.total.count (default 15; set 0 to disable filter)")
+    ap.add_argument("--min-cpm", type=float, default=1.0,
+                    help="CPM threshold of the gene filter (default 1; 0 keeps all genes)")
     args = ap.parse_args()
 
     print(f"\n[load] counts:   {args.counts}")
@@ -294,13 +292,12 @@ def main():
         print(f"        {c.name}: {c.n_samples} samples ({n_ref} ref, {n_tx} tx)")
 
     print(f"\n[run] FedLimma on {len(clients)} federated clients...")
-    print(f"      filtering: min_count={args.min_count}, min_total_count={args.min_total_count}")
+    print(f"      filtering: min_cpm={args.min_cpm}")
     fed_table, server = run_fedlimma(
         clients,
         design_cols=design_cols,
         contrast_idx=1,
-        min_count=args.min_count,
-        min_total_count=args.min_total_count,
+        min_cpm=args.min_cpm,
     )
 
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)

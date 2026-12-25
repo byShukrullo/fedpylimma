@@ -116,8 +116,8 @@ def main():
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out", required=True)
     ap.add_argument("--shard-dir", default="/tmp/fedlimma_shards")
-    ap.add_argument("--min-count", type=float, default=0.0)
-    ap.add_argument("--min-total-count", type=float, default=0.0)
+    ap.add_argument("--min-cpm", type=float, default=1.0,
+                    help="CPM threshold of the gene filter (0 keeps all genes)")
     args = ap.parse_args()
 
     # Build the splits up-front so we can write shards
@@ -161,8 +161,7 @@ def main():
         design_cols=design_cols,
         contrast_idx=1,
         group_col="group",
-        min_count=args.min_count,
-        min_total_count=args.min_total_count,
+        min_cpm=args.min_cpm,
         out_path=args.out,
         min_clients=args.n_clients,
     )

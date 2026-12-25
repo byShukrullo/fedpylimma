@@ -60,7 +60,7 @@ def record_payloads(clients):
 def test_no_payload_holds_a_sample_level_matrix():
     _, clients = make_clients(n_allzero=0)
     sent = record_payloads(clients)
-    core.run_fedlimma(clients, ["intercept", "group"], min_total_count=0)
+    core.run_fedlimma(clients, ["intercept", "group"], min_cpm=0)
     assert len({name for name, _, _ in sent}) == 6
     for name, n_i, payload in sent:
         for key, value in payload.items():
@@ -78,7 +78,7 @@ def test_round2_sends_one_number_per_sample():
 def test_factors_match_pooled_edger_formula():
     for n_allzero in (0, 150):
         counts, clients = make_clients(n_allzero)
-        core.run_fedlimma(clients, ["intercept", "group"], min_total_count=0)
+        core.run_fedlimma(clients, ["intercept", "group"], min_cpm=0)
         got = np.concatenate([c.norm_factors for c in clients])
         np.testing.assert_allclose(got, pooled_uq_factors(counts), rtol=1e-12)
 

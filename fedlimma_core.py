@@ -8,7 +8,7 @@ This validates the math against centralized limma/voom BEFORE
 adding Flower's client/server transport layer.
 
 Pipeline (mirrors Flimma 2021 + limma voom 2014):
-    1. filterByExpr            (federated: agree on genes to keep)
+    1. CPM filter              (federated: agree on genes to keep)
     2. Upper-quartile normalization (federated: share local Q3 only)
     3. log-CPM transformation  (local)
     4. voom precision weights  (federated: share gene-wise stats)
@@ -55,17 +55,24 @@ class FedLimmaClient:
         self.weights = None             # voom precision weights
 
     # ------------------------------------------------------------
-    # STEP 1: filterByExpr — local statistics
+    # STEP 1: CPM filter — local statistics
     # ------------------------------------------------------------
-    def local_filter_stats(self, group_col: str):
+    def local_filter_stats(self, group_col: str, min_cpm: float = 1.0):
         """
-        Returns the per-gene total count, the only statistic the server's
-        filter uses. Nothing per sample is sent: library sizes and group labels
-        stay local. group_col is accepted but not used.
+        Returns, per gene, the number of local samples whose CPM is at least
+        min_cpm and the total count, and the local number of samples in each
+        group. All of these are sums over the samples of the site: library
+        sizes and the CPM of single samples stay local.
         """
+        cnt = self.counts.values
+        cpm = cnt / cnt.sum(axis=0) * 1e6
+        levels, sizes = np.unique(self.design[group_col].values,
+                                  return_counts=True)
         return {
             "gene_names": self.gene_names,
-            "total_count": self.counts.sum(axis=1).values,
+            "n_cpm": (cpm >= min_cpm).sum(axis=1),
+            "group_sizes": dict(zip(levels.tolist(), sizes.tolist())),
+            "total_count": cnt.sum(axis=1),
             "n_samples": self.n_samples,
         }
 
@@ -248,26 +255,26 @@ class FedLimmaServer:
         self.voom_trend = None        # callable
 
     # ----- STEP 1: gene filter -----
-    def aggregate_filter(self, client_stats: list,
-                         min_count: float = 10,
-                         min_total_count: float = 15):
+    def aggregate_filter(self, client_stats: list):
         """
-        Keep a gene if its total count across all samples of all clients is at
-        least min_total_count.
-
-        This is only the total-count part of edgeR's filterByExpr. The CPM rule
-        is not applied here, so min_count is accepted but not used; the scripts
-        apply the CPM filter beforehand (prefilter2.py, prefilter_edger.py).
+        Keep a gene if its CPM is at least min_cpm in at least as many samples
+        as the smallest group has over all clients. min_cpm is applied by the
+        clients (local_filter_stats). The result is the gene set that
+        prefilter2.py selects on the pooled matrix.
         """
         gene_names = client_stats[0]["gene_names"]
         # check all clients agree on gene order
         for c in client_stats[1:]:
             assert c["gene_names"] == gene_names, "Gene order mismatch across clients"
 
-        # Combine total counts per gene
+        n_cpm = sum(c["n_cpm"] for c in client_stats)
         total_count = sum(c["total_count"] for c in client_stats)
+        group_sizes = {}
+        for c in client_stats:
+            for level, size in c["group_sizes"].items():
+                group_sizes[level] = group_sizes.get(level, 0) + size
 
-        keep_mask = total_count >= min_total_count
+        keep_mask = n_cpm >= min(group_sizes.values())
         keep_genes = [g for g, k in zip(gene_names, keep_mask) if k]
         self.gene_names = keep_genes
         # kept genes with no reads at any site; the clients need this in round 2
@@ -535,21 +542,22 @@ def bh_adjust(p):
 # ============================================================
 def run_fedlimma(clients: list, design_cols: list,
                  contrast_idx: int = 1,
-                 min_count: float = 10,
-                 min_total_count: float = 15) -> pd.DataFrame:
+                 min_cpm: float = 1.0) -> pd.DataFrame:
     """
     Run the full federated limma/voom pipeline given a list of clients.
     Each round corresponds to one Flower communication round in Stage 2.
+
+    min_cpm=0 keeps every gene, for matrices that are already filtered.
     """
     server = FedLimmaServer(design_cols, contrast_idx=contrast_idx)
 
     # ROUND 1: gene filter
-    stats_filter = [c.local_filter_stats(group_col=design_cols[contrast_idx])
+    stats_filter = [c.local_filter_stats(design_cols[contrast_idx], min_cpm)
                     for c in clients]
-    keep = server.aggregate_filter(stats_filter, min_count, min_total_count)
+    keep = server.aggregate_filter(stats_filter)
     for c in clients:
         c.apply_gene_filter(keep)
-    print(f"  [round 1] kept {len(keep)} genes after filterByExpr")
+    print(f"  [round 1] kept {len(keep)} genes after the CPM filter")
 
     # ROUND 2: UQ normalization
     stats_uq = [c.local_uq_factor(server.n_allzero) for c in clients]

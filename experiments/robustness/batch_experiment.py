@@ -129,7 +129,7 @@ def run(counts, design, cols, site_of, federated, label):
         clients = [FedLimmaClient(counts, design, name="pooled")]
     print("   [%-26s] %d clients, p=%d" % (label, len(clients), len(cols)))
     res = run_fedlimma(clients, cols, contrast_idx=1,
-                       min_count=0, min_total_count=0)
+                       min_cpm=0)
     return norm_table(res[0] if isinstance(res, tuple) else res)
 
 

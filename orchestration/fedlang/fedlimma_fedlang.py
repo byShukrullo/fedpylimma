@@ -26,12 +26,10 @@ from fedlimma_core import FedLimmaClient, FedLimmaServer
 # ============================================================
 class FedLimmaFLServer(FedlangEntity):
     def __init__(self, design_cols=None, contrast_idx=1,
-                 min_count=10, min_total_count=15, **kwargs):
+                 **kwargs):
         super().__init__(**kwargs)
         self.design_cols = design_cols or ["intercept", "group"]
         self.contrast_idx = contrast_idx
-        self.min_count = min_count
-        self.min_total_count = min_total_count
         self.core = FedLimmaServer(self.design_cols,
                                    contrast_idx=self.contrast_idx)
         self.beta0 = None
@@ -40,11 +38,10 @@ class FedLimmaFLServer(FedlangEntity):
         self.final_table = None
         self._round = 0
 
-    # ROUND 1 — filterByExpr
+    # ROUND 1 — CPM filter
     @pickle_io
     def aggregate_filter(self, client_stats):
-        keep = self.core.aggregate_filter(
-            list(client_stats), self.min_count, self.min_total_count)
+        keep = self.core.aggregate_filter(list(client_stats))
         # Round 2 needs the number of globally all-zero genes on the clients.
         return {"keep_genes": keep, "n_allzero": self.core.n_allzero}
 
@@ -97,8 +94,10 @@ class FedLimmaFLServer(FedlangEntity):
 # CLIENT
 # ============================================================
 class FedLimmaFLClient(FedlangEntity):
-    def __init__(self, counts=None, design=None, name=None, **kwargs):
+    def __init__(self, counts=None, design=None, name=None, min_cpm=1.0,
+                 **kwargs):
         super().__init__(**kwargs)
+        self.min_cpm = min_cpm
         if counts is not None:
             self.core = FedLimmaClient(counts, design,
                                        name=name or str(kwargs.get("id")))
@@ -108,7 +107,8 @@ class FedLimmaFLClient(FedlangEntity):
     # ROUND 1
     @pickle_io
     def local_filter_stats(self, _):
-        return self.core.local_filter_stats(group_col="group")
+        return self.core.local_filter_stats(
+            group_col="group", min_cpm=self.min_cpm)
 
     @pickle_io
     def apply_gene_filter(self, filter_result):

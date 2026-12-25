@@ -100,7 +100,7 @@ def run(counts, design, cols, site_of, federated, label):
     else:
         clients = [FedLimmaClient(counts, design, name="pooled")]
     print("   [%s] %d clients" % (label, len(clients)))
-    res = run_fedlimma(clients, cols, contrast_idx=1, min_count=0, min_total_count=0)
+    res = run_fedlimma(clients, cols, contrast_idx=1, min_cpm=0)
     tab = res[0] if isinstance(res, tuple) else res
     return norm_table(tab)
 

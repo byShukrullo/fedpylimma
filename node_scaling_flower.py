@@ -76,7 +76,7 @@ def run_flower(counts, meta, g, n_nodes):
 
     strategy = FedLimmaStrategy(
         design_cols=["intercept", "group"], contrast_idx=1,
-        group_col="group", min_count=0.0, min_total_count=0.0,
+        group_col="group", min_cpm=0.0,
         out_path=f"/tmp/scaling_out_{n_nodes}.csv", min_clients=n_nodes)
 
     t0 = time.perf_counter()
