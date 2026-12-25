@@ -114,7 +114,7 @@ def run_instrumented(clients):
         c.apply_gene_filter(keep)
 
     # R2
-    su = [c.local_uq_factor() for c in clients]
+    su = [c.local_uq_factor(server.n_allzero) for c in clients]
     comm_bytes += sum(_nbytes(s) for s in su)
     ta = time.perf_counter()
     nf = server.aggregate_uq(su)

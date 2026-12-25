@@ -45,7 +45,8 @@ class FedLimmaFLServer(FedlangEntity):
     def aggregate_filter(self, client_stats):
         keep = self.core.aggregate_filter(
             list(client_stats), self.min_count, self.min_total_count)
-        return keep
+        # Round 2 needs the number of globally all-zero genes on the clients.
+        return {"keep_genes": keep, "n_allzero": self.core.n_allzero}
 
     # ROUND 2 — UQ
     @pickle_io
@@ -110,14 +111,15 @@ class FedLimmaFLClient(FedlangEntity):
         return self.core.local_filter_stats(group_col="group")
 
     @pickle_io
-    def apply_gene_filter(self, keep_genes):
-        self.core.apply_gene_filter(keep_genes)
+    def apply_gene_filter(self, filter_result):
+        self.core.apply_gene_filter(filter_result["keep_genes"])
+        self.n_allzero = filter_result["n_allzero"]
         return None
 
     # ROUND 2
     @pickle_io
     def local_uq_factor(self, _):
-        return self.core.local_uq_factor()
+        return self.core.local_uq_factor(self.n_allzero)
 
     @pickle_io
     def set_norm_factors(self, nf_dict):
